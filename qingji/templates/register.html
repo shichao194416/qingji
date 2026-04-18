@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 轻记</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { font-family: 'Noto Sans SC', sans-serif; }
+        body {
+            background: linear-gradient(135deg, #ff9a56 0%, #ff6b35 50%, #f7931e 100%);
+            min-height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        /* 动态背景粒子 */
+        body::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: moveBackground 20s linear infinite;
+        }
+        
+        @keyframes moveBackground {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+        
+        /* 浮动装饰圆圈 */
+        .floating-circle {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            animation: float 6s ease-in-out infinite;
+            box-shadow: 0 8px 32px rgba(255, 107, 53, 0.3);
+        }
+        
+        .floating-circle:nth-child(1) {
+            width: 300px;
+            height: 300px;
+            top: -100px;
+            right: -100px;
+            animation-delay: 0s;
+        }
+        
+        .floating-circle:nth-child(2) {
+            width: 200px;
+            height: 200px;
+            bottom: -50px;
+            left: -50px;
+            animation-delay: 2s;
+        }
+        
+        .floating-circle:nth-child(3) {
+            width: 150px;
+            height: 150px;
+            top: 50%;
+            right: 10%;
+            animation-delay: 4s;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(5deg); }
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+        
+        .glass h3, .glass p {
+            color: #ffffff !important;
+        }
+        
+        .bg-white\/10 h3, .bg-white\/10 p {
+            color: #ffffff !important;
+        }
+        
+        .bg-white\/10 .text-white, .bg-white\/10 .text-white\/90 {
+            color: #ffffff !important;
+        }
+        
+        .input-group {
+            position: relative;
+            margin-bottom: 1.5rem;
+        }
+        
+        .input-group label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #6b7280;
+            margin-bottom: 0.5rem;
+            transition: color 0.3s ease;
+        }
+        
+        .input-group input {
+            width: 100%;
+            padding: 1rem 3rem 1rem 3rem;
+            border: 2px solid #e5e7eb;
+            border-radius: 1rem;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            background: #f9fafb;
+        }
+        
+        .input-group input:focus {
+            outline: none;
+            border-color: #ff6b35;
+            background: white;
+            box-shadow: 0 0 0 4px rgba(255, 107, 53, 0.2);
+        }
+        
+        .input-group:focus-within label {
+            color: #ff6b35;
+        }
+        
+        .input-group i {
+            position: absolute;
+            left: 1rem;
+            top: 3.5rem;
+            transform: translateY(-50%);
+            color: #9ca3af;
+            transition: color 0.3s ease;
+        }
+        
+        .input-group button {
+            position: absolute;
+            right: 1rem;
+            top: 3.5rem;
+            transform: translateY(-50%);
+            color: #9ca3af;
+            transition: color 0.3s ease;
+        }
+        
+        .input-group:focus-within i {
+            color: #ff6b35;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #ff9a56 0%, #ff6b35 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn-primary:hover::before {
+            left: 100%;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(255, 107, 53, 0.5);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .loading {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+        
+        /* Logo动画 */
+        .logo-container {
+            position: relative;
+        }
+        
+        .logo-container::after {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: -10px;
+            right: -10px;
+            bottom: -10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+    <!-- 浮动装饰圆圈 -->
+    <div class="floating-circle"></div>
+    <div class="floating-circle"></div>
+    <div class="floating-circle"></div>
+    
+    <div class="w-full max-w-6xl relative z-10 flex items-stretch gap-8">
+        <!-- 左侧优势介绍 -->
+        <div class="flex-1 flex flex-col fade-in">
+            <!-- 优势卡片 -->
+            <div class="glass rounded-3xl p-6 flex-1 flex flex-col">
+                <!-- 优势网格 -->
+                <div class="grid grid-cols-2 gap-4 flex-1">
+                    <div class="bg-white/20 backdrop-blur-sm rounded-2xl p-5 hover:bg-white/30 transition-all duration-300">
+                        <div class="w-12 h-12 bg-gradient-to-br from-orange-400 to-orange-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+                            <i class="fas fa-brain text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-base font-semibold mb-1 text-gray-800">AI智能分析</h3>
+                        <p class="text-xs leading-relaxed text-gray-600">智能识别账单，自动分类</p>
+                    </div>
+                    
+                    <div class="bg-white/20 backdrop-blur-sm rounded-2xl p-5 hover:bg-white/30 transition-all duration-300">
+                        <div class="w-12 h-12 bg-gradient-to-br from-orange-400 to-orange-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+                            <i class="fas fa-chart-line text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-base font-semibold mb-1 text-gray-800">数据可视化</h3>
+                        <p class="text-xs leading-relaxed text-gray-600">多维度图表分析</p>
+                    </div>
+                    
+                    <div class="bg-white/20 backdrop-blur-sm rounded-2xl p-5 hover:bg-white/30 transition-all duration-300">
+                        <div class="w-12 h-12 bg-gradient-to-br from-orange-400 to-orange-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+                            <i class="fas fa-shield-alt text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-base font-semibold mb-1 text-gray-800">安全可靠</h3>
+                        <p class="text-xs leading-relaxed text-gray-600">数据加密存储保护</p>
+                    </div>
+                    
+                    <div class="bg-white/20 backdrop-blur-sm rounded-2xl p-5 hover:bg-white/30 transition-all duration-300">
+                        <div class="w-12 h-12 bg-gradient-to-br from-orange-400 to-orange-600 rounded-xl flex items-center justify-center mb-3 shadow-lg">
+                            <i class="fas fa-bullseye text-2xl text-white"></i>
+                        </div>
+                        <h3 class="text-base font-semibold mb-1 text-gray-800">预算管理</h3>
+                        <p class="text-xs leading-relaxed text-gray-600">设置预算目标，智能提醒</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧注册表单 -->
+        <div class="flex-1">
+            <div class="glass rounded-3xl shadow-2xl p-10 fade-in h-full flex flex-col justify-center">
+                <h2 class="text-3xl font-bold text-gray-800 mb-8 text-center">创建账号</h2>
+                
+                <form id="registerForm" class="space-y-5">
+                    <div class="input-group">
+                        <label>用户名</label>
+                        <input type="text" name="username" required minlength="2" maxlength="20"
+                            placeholder="2-20个字符">
+                        <i class="fas fa-user"></i>
+                    </div>
+
+                    <div class="input-group">
+                        <label>邮箱</label>
+                        <input type="email" name="email" required
+                            placeholder="your@email.com">
+                        <i class="fas fa-envelope"></i>
+                    </div>
+
+                    <div class="input-group">
+                        <label>密码</label>
+                        <input type="password" name="password" required minlength="6"
+                            placeholder="至少6位">
+                        <i class="fas fa-lock"></i>
+                    </div>
+
+                    <div class="input-group">
+                        <label>确认密码</label>
+                        <input type="password" name="confirm_password" required minlength="6"
+                            placeholder="再次输入密码">
+                        <i class="fas fa-lock"></i>
+                    </div>
+
+                    <div id="errorMessage" class="hidden bg-red-50 text-red-600 px-5 py-4 rounded-xl text-sm border border-red-200"></div>
+                    <div id="successMessage" class="hidden bg-green-50 text-green-600 px-5 py-4 rounded-xl text-sm border border-green-200"></div>
+                    <button type="submit" id="registerBtn"
+                        class="w-full btn-primary text-white py-3 rounded-lg font-medium transition-all duration-300">
+                        <i class="fas fa-user-plus mr-2"></i>注册
+                    </button>
+                </form>
+
+                <div class="mt-8 text-center">
+                    <p class="text-gray-700 text-base">
+                        已有账号？
+                        <a href="/" class="text-orange-600 hover:text-orange-700 font-semibold transition-colors">
+                            立即登录
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+
+        // 注册表单提交
+        document.getElementById('registerForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('registerBtn');
+            const errorDiv = document.getElementById('errorMessage');
+            const successDiv = document.getElementById('successMessage');
+            
+            errorDiv.classList.add('hidden');
+            successDiv.classList.add('hidden');
+            
+            const username = this.username.value.trim();
+            const email = this.email.value.trim();
+            const password = this.password.value;
+            const confirmPassword = this.confirm_password.value;
+            
+            // 前端验证
+            if (username.length < 2 || username.length > 20) {
+                errorDiv.textContent = '用户名长度需在2-20个字符之间';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            if (password.length < 6) {
+                errorDiv.textContent = '密码长度需至少6位';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                errorDiv.textContent = '两次输入的密码不一致';
+                errorDiv.classList.remove('hidden');
+                return;
+            }
+            
+            btn.classList.add('loading');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>注册中...';
+            
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        username,
+                        email,
+                        password,
+                        confirm_password: confirmPassword
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    successDiv.textContent = '注册成功，正在跳转到登录页...';
+                    successDiv.classList.remove('hidden');
+                    
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 1500);
+                } else {
+                    errorDiv.textContent = data.message || '注册失败';
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorDiv.textContent = '网络错误，请稍后重试';
+                errorDiv.classList.remove('hidden');
+            } finally {
+                btn.classList.remove('loading');
+                btn.innerHTML = '<i class="fas fa-user-plus mr-2"></i>注册';
+            }
+        });
+
+        // 检查是否已登录
+        (async function() {
+            try {
+                const response = await fetch('/api/check_auth');
+                const data = await response.json();
+                if (data.authenticated) {
+                    window.location.href = '/api/main';
+                }
+            } catch (e) {}
+        })();
+    </script>
+</body>
+</html>

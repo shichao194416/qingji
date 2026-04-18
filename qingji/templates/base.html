@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}轻记{% endblock %}</title>
+    
+    <!-- 公共样式 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <!-- ECharts图表库 -->
+    {% block extra_libs %}{% endblock %}
+    
+    <!-- 页面特定样式 -->
+    {% block styles %}{% endblock %}
+    
+    <!-- 自定义Tailwind配置 -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#667eea',
+                        secondary: '#764ba2',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen {% block body_class %}{% endblock %}">
+    {% block body %}{% endblock %}
+    
+    <!-- 公共JavaScript -->
+    <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+    
+    <!-- 页面特定脚本 -->
+    {% block scripts %}{% endblock %}
+</body>
+</html>

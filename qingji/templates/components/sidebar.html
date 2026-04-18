@@ -1,0 +1,48 @@
+<!-- 侧边栏组件 -->
+<aside id="sidebar" class="sidebar bg-white shadow-lg w-64 fixed h-full z-30">
+    <div class="sidebar-header">
+        <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">
+                <i class="fas fa-wallet"></i>
+            </div>
+            <span class="sidebar-logo-text">轻记</span>
+        </div>
+        <button class="sidebar-toggle-btn" onclick="toggleSidebar()">
+            <i class="fas fa-bars"></i>
+        </button>
+    </div>
+    
+    <nav class="sidebar-nav">
+        <a href="/api/main" class="sidebar-nav-item {% if active_page == 'main' %}active{% endif %}">
+            <i class="fas fa-home w-5"></i>
+            <span class="menu-text font-medium">首页</span>
+        </a>
+        <a href="/api/analysis" class="sidebar-nav-item {% if active_page == 'analysis' %}active{% endif %}">
+            <i class="fas fa-chart-pie w-5"></i>
+            <span class="menu-text font-medium">财务分析</span>
+        </a>
+        <a href="/api/budget" class="sidebar-nav-item {% if active_page == 'budget' %}active{% endif %}">
+            <i class="fas fa-coins w-5"></i>
+            <span class="menu-text font-medium">预算管理</span>
+        </a>
+        <a href="javascript:void(0)" onclick="loadAiAssistant()" class="sidebar-nav-item">
+            <i class="fas fa-robot w-5"></i>
+            <span class="menu-text font-medium">AI助手</span>
+        </a>
+    </nav>
+    
+    <div class="sidebar-footer">
+        <button class="sidebar-logout-btn" onclick="showConfirm('确定要退出登录吗？', logout)">
+            <i class="fas fa-sign-out-alt w-5"></i>
+            <span class="menu-text font-medium">退出登录</span>
+        </button>
+    </div>
+</aside>
+
+<!-- 移动端菜单按钮 -->
+<button id="mobileMenuBtn" class="hidden md:hidden fixed top-4 left-4 z-40 p-3 bg-white rounded-xl shadow-lg">
+    <i class="fas fa-bars text-gray-600"></i>
+</button>
+
+<!-- 移动端遮罩 -->
+<div id="sidebarOverlay" class="hidden fixed inset-0 bg-black/50 z-20"></div>

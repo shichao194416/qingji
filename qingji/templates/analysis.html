@@ -1,0 +1,2560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>财务分析 - 轻记</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        * { font-family: 'Noto Sans SC', sans-serif; }
+        .sidebar { transition: all 0.3s ease; }
+        .sidebar-collapsed { width: 80px; }
+        .sidebar-collapsed .menu-text { display: none; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .loading { pointer-events: none; opacity: 0.7; }
+        .dark { --tw-bg-opacity: 1; background-color: #1f2937; color: #f3f4f6; }
+        .dark .bg-white { background-color: #374151; }
+        .dark .text-gray-800 { color: #f3f4f6; }
+        .dark .text-gray-600 { color: #d1d5db; }
+        .dark .border-gray-200 { border-color: #4b5563; }
+        .dark .bg-gray-50 { background-color: #1f2937; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+        .dark ::-webkit-scrollbar-track { background: #374151; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+        
+        .month-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .month-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 25px rgba(168, 85, 247, 0.15);
+        }
+        .month-card.selected {
+            border: 2px solid #A855F7;
+            background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%);
+        }
+        .dark .month-card.selected {
+            background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="flex min-h-screen">
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="sidebar bg-white shadow-lg w-64 fixed h-full z-30">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-wallet text-white"></i>
+                        </div>
+                        <span class="text-xl font-bold text-gray-800">轻记</span>
+                    </div>
+                    <button onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <nav class="mt-4 px-4" id="sidebarNav">
+                <a href="/api/main" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-home w-5"></i>
+                    <span class="menu-text font-medium">首页</span>
+                </a>
+                <a href="/api/analysis" class="flex items-center space-x-3 px-4 py-3 bg-purple-50 text-purple-600 rounded-xl mb-2">
+                    <i class="fas fa-chart-pie w-5"></i>
+                    <span class="menu-text font-medium">财务分析</span>
+                </a>
+                <a href="/api/budget" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-coins w-5"></i>
+                    <span class="menu-text font-medium">预算管理</span>
+                </a>
+                <a href="javascript:void(0)" onclick="loadAiAssistant()" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-robot w-5"></i>
+                    <span class="menu-text font-medium">AI助手</span>
+                </a>
+
+            </nav>
+            
+            <div class="absolute bottom-0 left-0 right-0 p-4 border-t">
+                <button onclick="logout()" class="flex items-center space-x-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-xl w-full">
+                    <i class="fas fa-sign-out-alt w-5"></i>
+                    <span class="menu-text font-medium">退出登录</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 ml-64 p-6 overflow-hidden" id="mainContent">
+            <!-- 顶部导航 -->
+            <header class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">财务分析</h1>
+                    <p class="text-gray-500 text-sm mt-1">详细了解您的收支情况</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- 年份选择器 -->
+                    <select id="yearSelect" onchange="handleYearChange()" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-sm">
+                        <option value="2024">2024年</option>
+                        <option value="2025">2025年</option>
+                        <option value="2026" selected>2026年</option>
+                    </select>
+                    <!-- 月份选择器 -->
+                    <select id="monthSelect" onchange="handleMonthChange()" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-sm">
+                        <option value="0">全部月份</option>
+                        <option value="1">1月</option>
+                        <option value="2">2月</option>
+                        <option value="3">3月</option>
+                        <option value="4">4月</option>
+                        <option value="5">5月</option>
+                        <option value="6">6月</option>
+                        <option value="7">7月</option>
+                        <option value="8">8月</option>
+                        <option value="9">9月</option>
+                        <option value="10">10月</option>
+                        <option value="11">11月</option>
+                        <option value="12">12月</option>
+                    </select>
+                    <button onclick="toggleTheme()" class="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600">
+                        <i class="fas fa-moon" id="themeIcon"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 年度结余统计模块 -->
+            <div class="grid grid-cols-4 gap-4 mb-6 fade-in">
+                <!-- 年度结余主卡片 -->
+                <div class="col-span-2 bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex items-center justify-between">
+                    <div>
+                        <p class="text-gray-500 text-sm mb-1" id="yearBalanceTitle">2026年结余</p>
+                        <p class="text-4xl font-bold mb-2" id="yearBalanceAmount">¥0.00</p>
+                        <p class="text-gray-500 text-sm" id="yearBalanceSubtitle">
+                            <span class="inline-flex items-center">
+                                <i class="fas fa-arrow-up text-green-500 mr-1"></i>
+                                本年总收入 <span id="yearTotalIncome" class="text-green-500 font-medium ml-1">¥0.00</span>
+                            </span>
+                            <span class="mx-2">|</span>
+                            <span class="inline-flex items-center">
+                                <i class="fas fa-arrow-down text-red-500 mr-1"></i>
+                                本年总支出 <span id="yearTotalExpense" class="text-red-500 font-medium ml-1">¥0.00</span>
+                            </span>
+                        </p>
+                    </div>
+                </div>
+                
+                <!-- 本年收入卡片 -->
+                <div class="col-span-1 bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex flex-col items-center justify-center">
+                    <p class="text-gray-500 text-sm mb-2">本年收入</p>
+                    <p class="text-2xl font-bold text-green-500 mb-2" id="yearIncomeCard">¥0.00</p>
+                    <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-arrow-up text-green-500"></i>
+                    </div>
+                </div>
+                
+                <!-- 本年支出卡片 -->
+                <div class="col-span-1 bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex flex-col items-center justify-center">
+                    <p class="text-gray-500 text-sm mb-2">本年支出</p>
+                    <p class="text-2xl font-bold text-red-500 mb-2" id="yearExpenseCard">¥0.00</p>
+                    <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                        <i class="fas fa-arrow-down text-red-500"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 月份选择栏 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 fade-in border border-gray-100">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-gray-800">
+                        <i class="fas fa-calendar-alt text-purple-500 mr-2"></i>账单明细
+                    </h2>
+                    <div class="flex items-center space-x-2 text-sm text-gray-500">
+                        <span id="selectedPeriodText">2026年 全部月份</span>
+                    </div>
+                </div>
+                
+                <!-- 月份卡片滚动区域 -->
+                <div id="monthCardsContainer" class="flex space-x-3 overflow-x-auto pb-4" style="scroll-behavior: smooth;">
+                    <!-- 月份卡片将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-0 mb-6">
+                <!-- 支出分类饼图 -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 flex flex-col" style="border-radius: 12px;">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center" style="font-size: 18px; color: #333333; margin-bottom: 24px;">
+                        <i class="fas fa-chart-pie mr-2" style="color: #A855F7; margin-right: 8px;"></i>支出分类
+                    </h2>
+                    <div class="flex-1 flex items-center justify-center">
+                        <div id="expensePieChart" class="w-full h-80"></div>
+                    </div>
+                    <div id="expenseNoData" class="hidden flex-1 flex items-center justify-center text-gray-400">
+                        <div class="text-center">
+                            <i class="fas fa-chart-pie text-4xl mb-2 opacity-50" style="color: #D1D5DB; font-size: 64px; margin-bottom: 8px;"></i>
+                            <p class="text-gray-400" style="color: #9CA3AF;">暂无支出数据</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 收入分类饼图 -->
+                <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-100 flex flex-col" style="border-radius: 12px;">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4 flex items-center" style="font-size: 18px; color: #333333; margin-bottom: 24px;">
+                        <i class="fas fa-chart-pie mr-2" style="color: #22C55E; margin-right: 8px;"></i>收入分类
+                    </h2>
+                    <div class="flex-1 flex items-center justify-center">
+                        <div id="incomePieChart" class="w-full h-80"></div>
+                    </div>
+                    <div id="incomeNoData" class="hidden flex-1 flex items-center justify-center text-gray-400">
+                        <div class="text-center">
+                            <i class="fas fa-chart-pie text-4xl mb-2 opacity-50" style="color: #D1D5DB; font-size: 64px; margin-bottom: 8px;"></i>
+                            <p class="text-gray-400" style="color: #9CA3AF;">暂无收入数据</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 月度趋势图 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 border border-gray-100">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">
+                    <i class="fas fa-chart-line text-purple-500 mr-2"></i>收支趋势
+                </h2>
+                <div id="trendChart" class="w-full h-80"></div>
+                <div id="trendNoData" class="hidden flex items-center justify-center h-80 text-gray-400">
+                    <div class="text-center">
+                        <i class="fas fa-chart-line text-4xl mb-2 opacity-50"></i>
+                        <p>暂无趋势数据</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI智能财务分析模块 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 border border-gray-100 fade-in">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-gray-800">
+                        <i class="fas fa-robot text-purple-500 mr-2"></i>AI智能财务分析
+                    </h2>
+                    <div class="flex items-center space-x-2">
+                        <select id="analysisDimension" onchange="handleAnalysisDimensionChange()" class="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-sm">
+                            <option value="year">按年分析</option>
+                            <option value="month">按月分析</option>
+                        </select>
+                        <button onclick="copyAnalysisContent()" class="px-3 py-1.5 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 text-sm" title="复制分析内容">
+                            <i class="fas fa-copy mr-1"></i>复制
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="aiAnalysisContent">
+                    <!-- 财务评分卡片 -->
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center space-x-6">
+                            <div class="relative w-32 h-32">
+                                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                                    <circle cx="50" cy="50" r="40" stroke="#E5E7EB" stroke-width="8" fill="none"/>
+                                    <circle id="scoreCircle" cx="50" cy="50" r="40" stroke="#22C55E" stroke-width="8" fill="none" 
+                                        stroke-dasharray="251.2" stroke-dashoffset="251.2" stroke-linecap="round" class="transition-all duration-1000"/>
+                                </svg>
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <div class="text-center">
+                                        <p id="scoreValue" class="text-3xl font-bold text-gray-800">0</p>
+                                        <p class="text-xs text-gray-500">分</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 id="scoreTitle" class="text-xl font-bold text-gray-800 mb-2">财务健康评分</h3>
+                                <p id="scoreDescription" class="text-sm text-gray-600">暂无数据</p>
+                            </div>
+                        </div>
+                        <button id="toggleAnalysisBtn" onclick="loadAIAnalysis()" class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 text-sm">
+                            <i class="fas fa-chart-line mr-1"></i>获取分析
+                        </button>
+                    </div>
+                    
+                    <!-- 核心结论 -->
+                    <div id="coreConclusion" class="mb-4">
+                        <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                            <i class="fas fa-lightbulb text-yellow-500 mr-2"></i>核心结论
+                        </h4>
+                        <div id="coreContent" class="space-y-2">
+                            <p class="text-sm text-gray-600">点击按钮获取财务分析</p>
+                        </div>
+                    </div>
+                    
+                    <!-- 完整分析内容 -->
+                    <div id="fullAnalysis" class="hidden">
+                        <!-- 消费结构洞察 -->
+                        <div class="mb-4">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fas fa-chart-pie text-purple-500 mr-2"></i>消费结构洞察
+                            </h4>
+                            <div id="consumptionStructure" class="space-y-2">
+                                <p class="text-sm text-gray-600">暂无数据</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 异常消费提醒 -->
+                        <div class="mb-4">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fas fa-exclamation-triangle text-red-500 mr-2"></i>异常消费提醒
+                            </h4>
+                            <div id="abnormalConsumption" class="space-y-2">
+                                <p class="text-sm text-gray-600">暂无异常消费</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 个性化省钱优化建议 -->
+                        <div class="mb-4">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fas fa-piggy-bank text-green-500 mr-2"></i>个性化省钱优化建议
+                            </h4>
+                            <div id="savingSuggestions" class="space-y-2">
+                                <p class="text-sm text-gray-600">暂无建议</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 收入结构分析 -->
+                        <div class="mb-4">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fas fa-chart-line text-blue-500 mr-2"></i>收入结构分析
+                            </h4>
+                            <div id="incomeStructure" class="space-y-2">
+                                <p class="text-sm text-gray-600">暂无收入数据</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 财务规划建议 -->
+                        <div class="mb-4">
+                            <h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center">
+                                <i class="fas fa-bullseye text-indigo-500 mr-2"></i>财务规划建议
+                            </h4>
+                            <div id="financialPlanning" class="space-y-2">
+                                <p class="text-sm text-gray-600">暂无建议</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/common.js"></script>
+    <script>
+        // 全局变量
+        let currentYear = 2026; // 默认选择2026年
+        let currentMonth = 0; // 0表示全部月份
+        let expensePieChart = null;
+        let incomePieChart = null;
+        let trendChart = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log('DOMContentLoaded事件触发');
+            console.log('当前年份:', currentYear);
+            
+            // 设置当前年份
+            const yearSelect = document.getElementById('yearSelect');
+            if (yearSelect) {
+                yearSelect.value = currentYear;
+                console.log('年份选择器设置为:', yearSelect.value);
+            } else {
+                console.error('年份选择器元素未找到');
+            }
+            
+            // 初始化图表
+            console.log('初始化图表');
+            initCharts();
+            
+            // 加载数据
+            console.log('开始加载数据');
+            await loadAllData();
+            console.log('数据加载完成');
+            
+            // 加载主题
+            console.log('加载主题');
+            await initTheme();
+            console.log('初始化完成');
+        });
+
+        // 初始化图表实例
+        function initCharts() {
+            expensePieChart = echarts.init(document.getElementById('expensePieChart'));
+            incomePieChart = echarts.init(document.getElementById('incomePieChart'));
+            trendChart = echarts.init(document.getElementById('trendChart'));
+            
+            // 响应式
+            window.addEventListener('resize', function() {
+                expensePieChart.resize();
+                incomePieChart.resize();
+                trendChart.resize();
+            });
+        }
+
+        // 加载所有数据
+        async function loadAllData() {
+            showLoading(true);
+            try {
+                await Promise.all([
+                    loadYearOverview(),
+                    loadMonthCards(),
+                    loadExpenseCategory(),
+                    loadIncomeCategory(),
+                    loadTrendData()
+                ]);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 显示加载状态
+        function showLoading(show) {
+            if (show) {
+                document.body.classList.add('loading');
+            } else {
+                document.body.classList.remove('loading');
+            }
+        }
+
+        // 处理年份变化
+        async function handleYearChange() {
+            currentYear = parseInt(document.getElementById('yearSelect').value);
+            updateSelectedPeriodText();
+            await loadAllData();
+        }
+
+        // 处理月份变化
+        async function handleMonthChange() {
+            currentMonth = parseInt(document.getElementById('monthSelect').value);
+            updateSelectedPeriodText();
+            updateMonthCardsSelection();
+            await loadAllData();
+        }
+
+        // 更新已选周期文本
+        function updateSelectedPeriodText() {
+            const yearText = `${currentYear}年`;
+            const monthText = currentMonth === 0 ? '全部月份' : `${currentMonth}月`;
+            document.getElementById('selectedPeriodText').textContent = `${yearText} ${monthText}`;
+        }
+
+        // 加载年度概览
+        async function loadYearOverview() {
+            try {
+                console.log('加载年度概览:', currentYear);
+                const response = await fetch(`/api/statistics/yearly?year=${currentYear}`);
+                console.log('API响应状态:', response.status);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                console.log('API返回数据:', data);
+                
+                if (data.success) {
+                    const yearData = data.data;
+                    console.log('年度数据:', yearData);
+                    
+                    // 更新标题
+                    document.getElementById('yearBalanceTitle').textContent = `${currentYear}年结余`;
+                    
+                    // 更新结余金额
+                    const balance = yearData.total_income - yearData.total_expense;
+                    const balanceEl = document.getElementById('yearBalanceAmount');
+                    balanceEl.textContent = `¥${balance.toFixed(2)}`;
+                    if (balance > 0) {
+                        balanceEl.className = 'text-4xl font-bold mb-2 text-green-500';
+                    } else if (balance < 0) {
+                        balanceEl.className = 'text-4xl font-bold mb-2 text-red-500';
+                    } else {
+                        balanceEl.className = 'text-4xl font-bold mb-2 text-gray-400';
+                    }
+                    
+                    // 更新总收入和总支出
+                    document.getElementById('yearTotalIncome').textContent = `¥${yearData.total_income.toFixed(2)}`;
+                    document.getElementById('yearTotalExpense').textContent = `¥${yearData.total_expense.toFixed(2)}`;
+                    
+                    // 更新卡片数据
+                    document.getElementById('yearIncomeCard').textContent = `¥${yearData.total_income.toFixed(2)}`;
+                    document.getElementById('yearExpenseCard').textContent = `¥${yearData.total_expense.toFixed(2)}`;
+                } else {
+                    console.error('API返回错误:', data.message);
+                }
+            } catch (e) {
+                console.error('加载年度概览失败:', e);
+                // 显示错误信息
+                document.getElementById('yearBalanceAmount').textContent = '加载失败';
+            }
+        }
+
+        // 加载月份卡片
+        async function loadMonthCards() {
+            try {
+                const response = await fetch(`/api/statistics/monthly?year=${currentYear}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                const container = document.getElementById('monthCardsContainer');
+                container.innerHTML = '';
+                
+                if (!data.success) {
+                    console.error('API返回错误:', data.message);
+                    container.innerHTML = '<p class="text-sm text-gray-600">加载失败</p>';
+                    return;
+                }
+                
+                // 生成1-12月卡片
+                for (let month = 1; month <= 12; month++) {
+                    const monthData = data.data[month] || { income: 0, expense: 0 };
+                    const balance = monthData.income - monthData.expense;
+                    const isSelected = currentMonth === month;
+                    
+                    const card = document.createElement('div');
+                    card.className = `month-card flex-shrink-0 w-32 bg-white rounded-xl border-2 border-gray-100 p-4 ${isSelected ? 'selected' : ''}`;
+                    card.dataset.month = month;
+                    card.onclick = () => selectMonth(month);
+                    
+                    card.innerHTML = `
+                        <div class="text-center">
+                            <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-2">
+                                <span class="text-purple-600 font-bold">${month}月</span>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-xs text-gray-500">支出</p>
+                                <p class="text-sm font-bold text-red-500">¥${monthData.expense.toFixed(2)}</p>
+                                <p class="text-xs text-gray-500">收入</p>
+                                <p class="text-sm font-bold text-green-500">¥${monthData.income.toFixed(2)}</p>
+                                <p class="text-xs text-gray-500">结余</p>
+                                <p class="text-sm font-bold ${balance >= 0 ? 'text-green-500' : 'text-red-500'}">¥${Math.abs(balance).toFixed(2)}</p>
+                            </div>
+                        </div>
+                    `;
+                    
+                    container.appendChild(card);
+                }
+                
+                // 添加"全年汇总"卡片
+                const totalIncome = Object.values(data.data).reduce((sum, m) => sum + (m.income || 0), 0);
+                const totalExpense = Object.values(data.data).reduce((sum, m) => sum + (m.expense || 0), 0);
+                const totalBalance = totalIncome - totalExpense;
+                const isYearSelected = currentMonth === 0;
+                
+                const yearCard = document.createElement('div');
+                yearCard.className = `month-card flex-shrink-0 w-32 bg-white rounded-xl border-2 border-gray-100 p-4 ${isYearSelected ? 'selected' : ''}`;
+                yearCard.dataset.month = 0;
+                yearCard.onclick = () => selectMonth(0);
+                
+                yearCard.innerHTML = `
+                    <div class="text-center">
+                        <div class="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-lg flex items-center justify-center mx-auto mb-2">
+                            <span class="text-white font-bold">全年</span>
+                        </div>
+                        <div class="space-y-1">
+                            <p class="text-xs text-gray-500">支出</p>
+                            <p class="text-sm font-bold text-red-500">¥${totalExpense.toFixed(2)}</p>
+                            <p class="text-xs text-gray-500">收入</p>
+                            <p class="text-sm font-bold text-green-500">¥${totalIncome.toFixed(2)}</p>
+                            <p class="text-xs text-gray-500">结余</p>
+                            <p class="text-sm font-bold ${totalBalance >= 0 ? 'text-green-500' : 'text-red-500'}">¥${Math.abs(totalBalance).toFixed(2)}</p>
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(yearCard);
+            } catch (e) {
+                console.error('加载月份卡片失败:', e);
+            }
+        }
+
+        // 更新月份卡片选中状态
+        function updateMonthCardsSelection() {
+            document.querySelectorAll('.month-card').forEach(card => {
+                if (parseInt(card.dataset.month) === currentMonth) {
+                    card.classList.add('selected');
+                } else {
+                    card.classList.remove('selected');
+                }
+            });
+        }
+
+        // 选择月份
+        async function selectMonth(month) {
+            // 更新选择器
+            document.getElementById('monthSelect').value = month;
+            currentMonth = month;
+            
+            // 更新卡片选中状态
+            updateMonthCardsSelection();
+            
+            // 更新文本
+            updateSelectedPeriodText();
+            
+            // 重新加载数据
+            await loadAllData();
+        }
+
+        // 加载支出分类
+        async function loadExpenseCategory() {
+            try {
+                let url = `/api/statistics/category?year=${currentYear}&type=expense`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('expensePieChart');
+                const noDataEl = document.getElementById('expenseNoData');
+                
+                if (!data.success) {
+                    console.error('API返回错误:', data.message);
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                    return;
+                }
+                
+                if (data.success && data.data.length > 0) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const morandiPurple = [
+                        '#A855F7', '#C084FC', '#D8B4FE', '#E9D5FF', 
+                        '#A78BFA', '#8B5CF6', '#7C3AED', '#6D28D9'
+                    ];
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'item',
+                            formatter: '{b}: ¥{c} ({d}%)',
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                            borderColor: '#E5E7EB',
+                            borderWidth: 1,
+                            textStyle: {
+                                color: '#333333',
+                                fontSize: 14
+                            }
+                        },
+                        legend: {
+                            orient: 'vertical',
+                            left: 0,
+                            top: 'center',
+                            itemGap: 16,
+                            itemWidth: 16,
+                            itemHeight: 16,
+                            textStyle: {
+                                color: '#333333',
+                                fontSize: 14
+                            }
+                        },
+                        series: [{
+                            type: 'pie',
+                            radius: ['65%', '85%'],
+                            center: ['60%', '50%'],
+                            itemStyle: {
+                                borderRadius: 8,
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: false
+                            },
+                            emphasis: {
+                                label: {
+                                    show: true,
+                                    fontSize: 14,
+                                    fontWeight: 'bold',
+                                    color: '#333333'
+                                },
+                                itemStyle: {
+                                    shadowBlur: 10,
+                                    shadowOffsetX: 0,
+                                    shadowColor: 'rgba(0, 0, 0, 0.1)'
+                                }
+                            },
+                            data: data.data.map((item, index) => ({
+                                value: item.amount,
+                                name: item.category_name,
+                                itemStyle: {
+                                    color: morandiPurple[index % morandiPurple.length]
+                                }
+                            }))
+                        }]
+                    };
+                    
+                    expensePieChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载支出分类失败:', e);
+            }
+        }
+
+        // 加载收入分类
+        async function loadIncomeCategory() {
+            try {
+                let url = `/api/statistics/category?year=${currentYear}&type=income`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('incomePieChart');
+                const noDataEl = document.getElementById('incomeNoData');
+                
+                if (!data.success) {
+                    console.error('API返回错误:', data.message);
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                    return;
+                }
+                
+                if (data.success && data.data.length > 0) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const morandiGreen = [
+                        '#22C55E', '#4ADE80', '#86EFAC', '#BBF7D0',
+                        '#16A34A', '#15803D', '#166534', '#14532D'
+                    ];
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'item',
+                            formatter: '{b}: ¥{c} ({d}%)',
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                            borderColor: '#E5E7EB',
+                            borderWidth: 1,
+                            textStyle: {
+                                color: '#333333',
+                                fontSize: 14
+                            }
+                        },
+                        legend: {
+                            orient: 'vertical',
+                            left: 0,
+                            top: 'center',
+                            itemGap: 16,
+                            itemWidth: 16,
+                            itemHeight: 16,
+                            textStyle: {
+                                color: '#333333',
+                                fontSize: 14
+                            }
+                        },
+                        series: [{
+                            type: 'pie',
+                            radius: ['65%', '85%'],
+                            center: ['60%', '50%'],
+                            itemStyle: {
+                                borderRadius: 8,
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: false
+                            },
+                            emphasis: {
+                                label: {
+                                    show: true,
+                                    fontSize: 14,
+                                    fontWeight: 'bold',
+                                    color: '#333333'
+                                },
+                                itemStyle: {
+                                    shadowBlur: 10,
+                                    shadowOffsetX: 0,
+                                    shadowColor: 'rgba(0, 0, 0, 0.1)'
+                                }
+                            },
+                            data: data.data.map((item, index) => ({
+                                value: item.amount,
+                                name: item.category_name,
+                                itemStyle: {
+                                    color: morandiGreen[index % morandiGreen.length]
+                                }
+                            }))
+                        }]
+                    };
+                    
+                    incomePieChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载收入分类失败:', e);
+            }
+        }
+
+        // 加载趋势数据
+        async function loadTrendData() {
+            try {
+                let url = `/api/statistics/trend?year=${currentYear}`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('trendChart');
+                const noDataEl = document.getElementById('trendNoData');
+                
+                if (!data.success) {
+                    console.error('API返回错误:', data.message);
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                    return;
+                }
+                
+                if (data.success && (data.data.income.length > 0 || data.data.expense.length > 0)) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: {
+                                type: 'cross'
+                            }
+                        },
+                        legend: {
+                            data: ['收入', '支出'],
+                            bottom: 0
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '12%',
+                            top: '10%',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            type: 'category',
+                            boundaryGap: false,
+                            data: data.data.labels
+                        },
+                        yAxis: {
+                            type: 'value',
+                            scale: true,
+                            min: 0,
+                            axisLabel: {
+                                formatter: '¥{value}'
+                            }
+                        },
+                        series: [
+                            {
+                                name: '收入',
+                                type: 'line',
+                                smooth: true,
+                                data: data.data.income,
+                                itemStyle: { color: '#22C55E' },
+                                areaStyle: {
+                                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                        { offset: 0, color: 'rgba(34, 197, 94, 0.3)' },
+                                        { offset: 1, color: 'rgba(34, 197, 94, 0.05)' }
+                                    ])
+                                }
+                            },
+                            {
+                                name: '支出',
+                                type: 'line',
+                                smooth: true,
+                                data: data.data.expense,
+                                itemStyle: { color: '#EF4444' },
+                                areaStyle: {
+                                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                        { offset: 0, color: 'rgba(239, 68, 68, 0.3)' },
+                                        { offset: 1, color: 'rgba(239, 68, 68, 0.05)' }
+                                    ])
+                                }
+                            }
+                        ]
+                    };
+                    
+                    trendChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载趋势数据失败:', e);
+            }
+        }
+
+        // 切换主题
+        async function toggleTheme() {
+            const isDark = document.body.classList.toggle('dark');
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            updateThemeIcon(isDark);
+            
+            try {
+                await updateProfile({ theme: isDark ? 'dark' : 'light' });
+            } catch (e) {
+                console.error('更新主题失败:', e);
+            }
+        }
+
+        // 更新主题图标
+        function updateThemeIcon(isDark) {
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+            }
+        }
+
+        // 切换侧边栏
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('mainContent');
+            
+            if (!sidebar || !mainContent) return;
+            
+            sidebar.classList.toggle('sidebar-collapsed');
+            
+            if (sidebar.classList.contains('sidebar-collapsed')) {
+                mainContent.style.marginLeft = '80px';
+            } else {
+                mainContent.style.marginLeft = '256px';
+            }
+        }
+
+        // 退出登录
+        async function logout() {
+            try {
+                await apiRequest('/logout', { method: 'POST' });
+            } catch (e) {
+                // 忽略错误
+            }
+            window.location.href = '/';
+        }
+
+        // 初始化主题
+        async function initTheme() {
+            try {
+                const user = await checkAuth();
+                if (user) {
+                    window.currentUserId = user.id;
+                    if (user.theme === 'dark') {
+                        document.documentElement.classList.add('dark');
+                        document.body.classList.add('dark');
+                        updateThemeIcon(true);
+                    }
+                }
+            } catch (e) {
+                // 忽略错误
+            }
+        }
+
+        // AI智能分析相关函数
+        let analysisDimension = 'year';
+        let isAnalysisExpanded = false;
+
+        // 加载AI智能分析
+        async function loadAIAnalysis() {
+            try {
+                // 显示加载动画
+                showAnalysisLoading(true);
+                
+                let url = `/api/statistics/yearly?year=${currentYear}`;
+                if (analysisDimension === 'month' && currentMonth > 0) {
+                    url = `/api/statistics/monthly?year=${currentYear}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    await generateAIAnalysis(data.data);
+                }
+            } catch (e) {
+                console.error('加载AI助手失败:', e);
+                // 加载失败时也需要隐藏加载动画
+                showAnalysisLoading(false);
+            }
+        }
+
+        // 生成AI智能分析
+        async function generateAIAnalysis(data) {
+            const totalIncome = data.total_income || 0;
+            const totalExpense = data.total_expense || 0;
+            const balance = totalIncome - totalExpense;
+            
+            // 检查是否有足够数据
+            if (totalIncome === 0 && totalExpense === 0) {
+                document.getElementById('coreContent').innerHTML = '<p class="text-sm text-gray-600">点击按钮获取财务分析</p>';
+                updateScore(0, '暂无数据');
+                // 确保完整分析内容保持隐藏
+                document.getElementById('fullAnalysis').classList.add('hidden');
+                // 隐藏加载动画
+                showAnalysisLoading(false);
+                return;
+            }
+            
+            // 准备发送给DeepSeek的数据
+            const financialData = {
+                total_income: totalIncome,
+                total_expense: totalExpense,
+                balance: balance,
+                period: analysisDimension === 'year' ? `${currentYear}年` : `${currentYear}年${currentMonth}月`,
+                analysis_type: analysisDimension === 'year' ? '年度分析' : '月度分析'
+            };
+            
+            try {
+                // 调用DeepSeek API
+                const analysisResult = await callDeepSeekAPI(financialData);
+                
+                // 更新财务健康评分
+                updateScore(analysisResult.score || 50, analysisResult.score_description || '财务状况一般');
+                
+                // 更新核心结论
+                document.getElementById('coreContent').innerHTML = analysisResult.core_conclusion || '<p class="text-sm text-gray-600">暂无核心结论</p>';
+                
+                // 更新消费结构洞察
+                document.getElementById('consumptionStructure').innerHTML = analysisResult.consumption_structure || '<p class="text-sm text-gray-600">暂无消费结构洞察</p>';
+                
+                // 更新异常消费提醒
+                document.getElementById('abnormalConsumption').innerHTML = analysisResult.abnormal_consumption || '<p class="text-sm text-gray-600">暂无异常消费</p>';
+                
+                // 更新个性化省钱优化建议
+                document.getElementById('savingSuggestions').innerHTML = analysisResult.saving_suggestions || '<p class="text-sm text-gray-600">暂无建议</p>';
+                
+                // 更新收入结构分析
+                document.getElementById('incomeStructure').innerHTML = analysisResult.income_structure || '<p class="text-sm text-gray-600">暂无收入数据</p>';
+                
+                // 更新财务规划建议
+                document.getElementById('financialPlanning').innerHTML = analysisResult.financial_planning || '<p class="text-sm text-gray-600">暂无建议</p>';
+                
+                // 显示完整分析内容
+                document.getElementById('fullAnalysis').classList.remove('hidden');
+                
+                // 隐藏加载动画
+                showAnalysisLoading(false);
+            } catch (error) {
+                console.error('调用DeepSeek API失败:', error);
+                // 失败时使用本地计算作为备用
+                const score = calculateFinancialScore(totalIncome, totalExpense, balance);
+                updateScore(score.value, score.description);
+                
+                // 生成核心结论
+                const coreConclusion = generateCoreConclusion(totalIncome, totalExpense, balance, score);
+                document.getElementById('coreContent').innerHTML = coreConclusion;
+                
+                // 生成消费结构洞察
+                const consumptionStructure = await generateConsumptionStructure();
+                document.getElementById('consumptionStructure').innerHTML = consumptionStructure;
+                
+                // 生成异常消费提醒
+                const abnormalConsumption = await generateAbnormalConsumption();
+                document.getElementById('abnormalConsumption').innerHTML = abnormalConsumption;
+                
+                // 生成个性化省钱优化建议
+                const savingSuggestions = generateSavingSuggestions(totalIncome, totalExpense, balance);
+                document.getElementById('savingSuggestions').innerHTML = savingSuggestions;
+                
+                // 生成收入结构分析
+                const incomeStructure = await generateIncomeStructure();
+                document.getElementById('incomeStructure').innerHTML = incomeStructure;
+                
+                // 生成财务规划建议
+                const financialPlanning = generateFinancialPlanning(totalIncome, totalExpense, balance, score);
+                document.getElementById('financialPlanning').innerHTML = financialPlanning;
+                
+                // 显示完整分析内容
+                document.getElementById('fullAnalysis').classList.remove('hidden');
+                console.log('本地计算完整分析内容已显示');
+                
+                // 隐藏加载动画
+                showAnalysisLoading(false);
+            }
+        }
+        
+        // 调用DeepSeek API
+        async function callDeepSeekAPI(financialData) {
+            const apiKey = 'sk-1547c0af8c0843dc9be720ad0fa2a3f7';
+            const url = 'https://api.deepseek.com/v1/chat/completions';
+            
+            const prompt = `你是一位专业的财务分析师，请根据以下财务数据生成详细的分析报告：
+
+财务数据：
+- 总收入：¥${financialData.total_income.toFixed(2)}
+- 总支出：¥${financialData.total_expense.toFixed(2)}
+- 结余：¥${financialData.balance.toFixed(2)}
+- 分析周期：${financialData.period}
+- 分析类型：${financialData.analysis_type}
+
+请生成以下内容：
+1. 财务健康评分（0-100分）和简短描述
+2. 核心结论（3-5条关键发现）
+3. 消费结构洞察（如果有支出数据）
+4. 异常消费提醒（如果有异常）
+5. 个性化省钱优化建议
+6. 收入结构分析（如果有收入数据）
+7. 财务规划建议
+
+请以JSON格式返回结果，包含以下字段：
+- score：财务健康评分
+- score_description：评分描述
+- core_conclusion：核心结论（HTML格式）
+- consumption_structure：消费结构洞察（HTML格式）
+- abnormal_consumption：异常消费提醒（HTML格式）
+- saving_suggestions：省钱优化建议（HTML格式）
+- income_structure：收入结构分析（HTML格式）
+- financial_planning：财务规划建议（HTML格式）`;
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify({
+                    model: 'deepseek-chat',
+                    messages: [
+                        {
+                            role: 'system',
+                            content: '你是一位专业的财务分析师，擅长分析个人财务状况并提供合理的建议。'
+                        },
+                        {
+                            role: 'user',
+                            content: prompt
+                        }
+                    ],
+                    temperature: 0.7,
+                    max_tokens: 2000
+                })
+            });
+            
+            if (!response.ok) {
+                throw new Error(`DeepSeek API error: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            const content = result.choices[0].message.content;
+            console.log('DeepSeek API原始响应:', content);
+            
+            // 提取JSON内容，处理可能的控制字符
+            let jsonMatch = content.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) {
+                throw new Error('Invalid response format from DeepSeek API');
+            }
+            
+            let jsonString = jsonMatch[0];
+            console.log('提取的JSON字符串:', jsonString);
+            
+            // 清理JSON字符串中的控制字符
+            jsonString = jsonString.replace(/[\x00-\x1F\x7F]/g, '');
+            console.log('清理后的JSON字符串:', jsonString);
+            
+            try {
+                return JSON.parse(jsonString);
+            } catch (e) {
+                console.error('JSON解析失败:', e);
+                throw new Error('Failed to parse JSON from DeepSeek API: ' + e.message);
+            }
+        }
+
+        // 显示/隐藏AI助手加载状态
+        function showAnalysisLoading(show) {
+            const coreContent = document.getElementById('coreContent');
+            if (show) {
+                console.log('显示加载动画');
+                coreContent.innerHTML = '<p class="text-sm text-gray-600 flex items-center"><i class="fas fa-spinner fa-spin mr-2"></i>正在分析中，请稍等...</p>';
+            } else {
+                console.log('隐藏加载动画');
+                // 加载动画会被后续的内容更新覆盖，所以这里不需要做任何操作
+            }
+        }
+
+        // 计算财务健康评分
+        function calculateFinancialScore(income, expense, balance) {
+            let score = 0;
+            let description = '';
+            
+            if (income === 0 && expense === 0) {
+                return { value: 0, description: '暂无数据' };
+            }
+            
+            // 收支结构评分（30分）
+            const incomeExpenseRatio = income > 0 ? expense / income : 1;
+            if (incomeExpenseRatio <= 0.5) {
+                score += 30;
+            } else if (incomeExpenseRatio <= 0.7) {
+                score += 25;
+            } else if (incomeExpenseRatio <= 0.9) {
+                score += 20;
+            } else if (incomeExpenseRatio <= 1.1) {
+                score += 15;
+            } else {
+                score += 10;
+            }
+            
+            // 结余评分（30分）
+            const savingsRate = income > 0 ? (balance / income) * 100 : 0;
+            if (savingsRate >= 30) {
+                score += 30;
+            } else if (savingsRate >= 20) {
+                score += 25;
+            } else if (savingsRate >= 10) {
+                score += 20;
+            } else if (savingsRate >= 0) {
+                score += 15;
+            } else {
+                score += 5;
+            }
+            
+            // 收入稳定性评分（20分）
+            if (income > 0) {
+                score += 20;
+            }
+            
+            // 消费合理性评分（20分）
+            if (income > 0 && expense > 0) {
+                score += 20;
+            } else if (expense > 0) {
+                score += 15;
+            }
+            
+            // 确定评分描述
+            if (score >= 80) {
+                description = '财务状况优秀，继续保持！';
+            } else if (score >= 60) {
+                description = '财务状况良好，还有提升空间。';
+            } else if (score >= 40) {
+                description = '财务状况一般，需要注意支出。';
+            } else {
+                description = '财务状况较差，需要紧急改善。';
+            }
+            
+            return { value: Math.round(score), description };
+        }
+
+        // 更新评分显示
+        function updateScore(score, description) {
+            const scoreCircle = document.getElementById('scoreCircle');
+            const scoreValue = document.getElementById('scoreValue');
+            const scoreDescription = document.getElementById('scoreDescription');
+            
+            // 动画显示分数
+            let currentScore = 0;
+            const interval = setInterval(() => {
+                if (currentScore >= score) {
+                    clearInterval(interval);
+                    currentScore = score;
+                } else {
+                    currentScore++;
+                }
+                scoreValue.textContent = currentScore;
+            }, 20);
+            
+            // 更新圆环进度
+            const circumference = 251.2;
+            const offset = circumference - (score / 100) * circumference;
+            scoreCircle.style.strokeDashoffset = offset;
+            
+            // 更新颜色
+            if (score >= 80) {
+                scoreCircle.setAttribute('stroke', '#22C55E');
+                scoreValue.className = 'text-3xl font-bold text-green-500';
+            } else if (score >= 60) {
+                scoreCircle.setAttribute('stroke', '#F59E0B');
+                scoreValue.className = 'text-3xl font-bold text-yellow-500';
+            } else {
+                scoreCircle.setAttribute('stroke', '#EF4444');
+                scoreValue.className = 'text-3xl font-bold text-red-500';
+            }
+            
+            // 更新描述
+            scoreDescription.textContent = description;
+        }
+
+        // 生成核心结论
+        function generateCoreConclusion(income, expense, balance, score) {
+            let conclusions = [];
+            
+            if (income > 0) {
+                conclusions.push(`<p class="text-sm text-gray-600"><i class="fas fa-check-circle text-green-500 mr-2"></i>本${analysisDimension === 'year' ? '年' : '月'}总收入 ¥${income.toFixed(2)}</p>`);
+            }
+            
+            if (expense > 0) {
+                conclusions.push(`<p class="text-sm text-gray-600"><i class="fas fa-check-circle text-red-500 mr-2"></i>本${analysisDimension === 'year' ? '年' : '月'}总支出 ¥${expense.toFixed(2)}</p>`);
+            }
+            
+            if (balance >= 0) {
+                conclusions.push(`<p class="text-sm text-gray-600"><i class="fas fa-check-circle text-green-500 mr-2"></i>结余 ¥${balance.toFixed(2)}，财务状况${score.value >= 60 ? '健康' : '需改善'}</p>`);
+            } else {
+                conclusions.push(`<p class="text-sm text-gray-600"><i class="fas fa-exclamation-circle text-red-500 mr-2"></i>超支 ¥${Math.abs(balance).toFixed(2)}，需要控制支出</p>`);
+            }
+            
+            const savingsRate = income > 0 ? ((balance / income) * 100).toFixed(1) : 0;
+            conclusions.push(`<p class="text-sm text-gray-600"><i class="fas fa-piggy-bank text-purple-500 mr-2"></i>储蓄率 ${savingsRate}%，${savingsRate >= 20 ? '优秀' : savingsRate >= 10 ? '良好' : '需提升'}</p>`);
+            
+            return conclusions.join('');
+        }
+
+        // 生成消费结构洞察
+        async function generateConsumptionStructure() {
+            try {
+                let url = `/api/statistics/category?year=${currentYear}&type=expense`;
+                if (analysisDimension === 'month' && currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success && data.data.length > 0) {
+                    const totalExpense = data.data.reduce((sum, item) => sum + item.amount, 0);
+                    const topCategories = data.data.slice(0, 5);
+                    
+                    let insights = [];
+                    insights.push(`<p class="text-sm text-gray-600"><strong>总支出：</strong>¥${totalExpense.toFixed(2)}</p>`);
+                    insights.push(`<p class="text-sm text-gray-600"><strong>主要支出分类：</strong></p>`);
+                    
+                    topCategories.forEach((item, index) => {
+                        const percentage = ((item.amount / totalExpense) * 100).toFixed(1);
+                        insights.push(`<p class="text-sm text-gray-600 ml-4">${index + 1}. ${item.category_name}：¥${item.amount.toFixed(2)}（${percentage}%）</p>`);
+                    });
+                    
+                    const maxCategory = data.data[0];
+                    if (maxCategory) {
+                        const maxPercentage = ((maxCategory.amount / totalExpense) * 100).toFixed(1);
+                        if (maxPercentage > 30) {
+                            insights.push(`<p class="text-sm text-yellow-600 ml-4"><i class="fas fa-exclamation-triangle mr-1"></i>${maxCategory.category_name}占比过高（${maxPercentage}%），建议适当控制</p>`);
+                        }
+                    }
+                    
+                    return insights.join('');
+                } else {
+                    return '<p class="text-sm text-gray-600">暂无支出数据</p>';
+                }
+            } catch (e) {
+                console.error('生成消费结构洞察失败:', e);
+                return '<p class="text-sm text-gray-600">加载失败</p>';
+            }
+        }
+
+        // 生成异常消费提醒
+        async function generateAbnormalConsumption() {
+            try {
+                let url = `/api/bills?page=1&per_page=100`;
+                // 不使用date筛选，因为后端只支持具体日期筛选，不支持年份或月份筛选
+                // 我们在前端筛选数据
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success && data.bills.length > 0) {
+                    // 在前端筛选数据
+                    let filteredBills = data.bills;
+                    if (analysisDimension === 'year') {
+                        // 筛选指定年份的数据
+                        filteredBills = data.bills.filter(bill => bill.date.startsWith(`${currentYear}-`));
+                    } else if (currentMonth > 0) {
+                        // 筛选指定年月的数据
+                        const monthStr = currentMonth.toString().padStart(2, '0');
+                        filteredBills = data.bills.filter(bill => bill.date.startsWith(`${currentYear}-${monthStr}`));
+                    }
+                    
+                    const expenses = filteredBills.filter(bill => bill.type === 'expense');
+                    
+                    if (expenses.length === 0) {
+                        return '<p class="text-sm text-gray-600">暂无异常消费</p>';
+                    }
+                    
+                    // 计算平均支出
+                    const totalExpense = expenses.reduce((sum, bill) => sum + bill.amount, 0);
+                    const avgExpense = totalExpense / expenses.length;
+                    
+                    // 找出大额支出（超过平均值2倍）
+                    const largeExpenses = expenses.filter(bill => bill.amount > avgExpense * 2);
+                    
+                    let alerts = [];
+                    
+                    if (largeExpenses.length > 0) {
+                        alerts.push(`<p class="text-sm text-red-600"><i class="fas fa-exclamation-triangle mr-1"></i>发现${largeExpenses.length}笔大额支出：</p>`);
+                        largeExpenses.slice(0, 3).forEach(bill => {
+                            alerts.push(`<p class="text-sm text-gray-600 ml-4">${bill.date} ${bill.category_name || '未分类'}：¥${bill.amount.toFixed(2)}</p>`);
+                        });
+                    } else {
+                        alerts.push('<p class="text-sm text-green-600"><i class="fas fa-check-circle mr-1"></i>未发现异常大额支出</p>');
+                    }
+                    
+                    // 检查连续高消费
+                    const sortedExpenses = [...expenses].sort((a, b) => new Date(a.date) - new Date(b.date));
+                    let consecutiveHigh = 0;
+                    for (let i = 0; i < sortedExpenses.length; i++) {
+                        if (sortedExpenses[i].amount > avgExpense) {
+                            consecutiveHigh++;
+                        } else {
+                            consecutiveHigh = 0;
+                        }
+                        if (consecutiveHigh >= 3) {
+                            alerts.push('<p class="text-sm text-yellow-600"><i class="fas fa-exclamation-triangle mr-1"></i>连续多日高消费，请注意控制</p>');
+                            break;
+                        }
+                    }
+                    
+                    return alerts.join('');
+                } else {
+                    return '<p class="text-sm text-gray-600">暂无异常消费</p>';
+                }
+            } catch (e) {
+                console.error('生成异常消费提醒失败:', e);
+                return '<p class="text-sm text-gray-600">加载失败</p>';
+            }
+        }
+
+        // 生成个性化省钱优化建议
+        function generateSavingSuggestions(income, expense, balance) {
+            let suggestions = [];
+            
+            if (income === 0 && expense === 0) {
+                return '<p class="text-sm text-gray-600">暂无建议</p>';
+            }
+            
+            const savingsRate = income > 0 ? (balance / income) * 100 : 0;
+            
+            if (savingsRate < 10) {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-lightbulb text-yellow-500 mr-1"></i>储蓄率较低（${savingsRate.toFixed(1)}%），建议设定储蓄目标，每月至少储蓄20%</p>`);
+            } else if (savingsRate < 20) {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-lightbulb text-green-500 mr-1"></i>储蓄率良好（${savingsRate.toFixed(1)}%），可适当提高至30%</p>`);
+            } else {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-lightbulb text-green-500 mr-1"></i>储蓄率优秀（${savingsRate.toFixed(1)}%），继续保持！</p>`);
+            }
+            
+            if (expense > income) {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-exclamation-triangle text-red-500 mr-1"></i>支出超过收入，需要立即制定预算计划，削减非必要开支</p>`);
+            }
+            
+            suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-tasks text-blue-500 mr-1"></i>建议使用预算管理功能，为每个分类设定月度预算</p>`);
+            suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-chart-line text-purple-500 mr-1"></i>定期查看财务分析，了解消费趋势，优化支出结构</p>`);
+            
+            return suggestions.join('');
+        }
+
+        // 生成收入结构分析
+        async function generateIncomeStructure() {
+            try {
+                let url = `/api/statistics/category?year=${currentYear}&type=income`;
+                if (analysisDimension === 'month' && currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success && data.data.length > 0) {
+                    const totalIncome = data.data.reduce((sum, item) => sum + item.amount, 0);
+                    
+                    let analysis = [];
+                    analysis.push(`<p class="text-sm text-gray-600"><strong>总收入：</strong>¥${totalIncome.toFixed(2)}</p>`);
+                    analysis.push(`<p class="text-sm text-gray-600"><strong>收入来源：</strong></p>`);
+                    
+                    data.data.forEach((item, index) => {
+                        const percentage = ((item.amount / totalIncome) * 100).toFixed(1);
+                        analysis.push(`<p class="text-sm text-gray-600 ml-4">${index + 1}. ${item.category_name}：¥${item.amount.toFixed(2)}（${percentage}%）</p>`);
+                    });
+                    
+                    // 检查收入多样性
+                    if (data.data.length === 1) {
+                        analysis.push(`<p class="text-sm text-yellow-600 ml-4"><i class="fas fa-exclamation-triangle mr-1"></i>收入来源单一，建议拓展收入渠道</p>`);
+                    } else if (data.data.length >= 3) {
+                        analysis.push(`<p class="text-sm text-green-600 ml-4"><i class="fas fa-check-circle mr-1"></i>收入来源多样，财务稳定性较好</p>`);
+                    }
+                    
+                    return analysis.join('');
+                } else {
+                    return '<p class="text-sm text-gray-600">暂无收入数据</p>';
+                }
+            } catch (e) {
+                console.error('生成收入结构分析失败:', e);
+                return '<p class="text-sm text-gray-600">加载失败</p>';
+            }
+        }
+
+        // 生成财务规划建议
+        function generateFinancialPlanning(income, expense, balance, score) {
+            let suggestions = [];
+            
+            if (income === 0 && expense === 0) {
+                return '<p class="text-sm text-gray-600">暂无建议</p>';
+            }
+            
+            if (score.value >= 80) {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-star text-yellow-500 mr-1"></i>财务状况优秀，可以考虑投资理财，实现财富增值</p>`);
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-shield-alt text-blue-500 mr-1"></i>建议配置保险，保障家庭财务安全</p>`);
+            } else if (score.value >= 60) {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-chart-line text-green-500 mr-1"></i>财务状况良好，继续优化消费结构，提高储蓄率</p>`);
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-piggy-bank text-purple-500 mr-1"></i>设定明确的储蓄目标，如应急基金、购房基金等</p>`);
+            } else {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-exclamation-triangle text-red-500 mr-1"></i>财务状况需改善，优先建立应急基金（3-6个月生活费）</p>`);
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-cut text-orange-500 mr-1"></i>严格控制支出，削减非必要开支，优先偿还高息债务</p>`);
+            }
+            
+            if (balance > 0) {
+                suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-bullseye text-indigo-500 mr-1"></i>当前结余¥${balance.toFixed(2)}，建议合理配置：50%储蓄、30%投资、20%消费</p>`);
+            }
+            
+            suggestions.push(`<p class="text-sm text-gray-600"><i class="fas fa-calendar-check text-teal-500 mr-1"></i>定期复盘财务状况，每季度调整财务规划</p>`);
+            
+            return suggestions.join('');
+        }
+
+        // 处理分析维度变化
+        async function handleAnalysisDimensionChange() {
+            analysisDimension = document.getElementById('analysisDimension').value;
+            await loadAIAnalysis();
+        }
+
+        // 切换分析内容展开/收起
+        function toggleAnalysisContent() {
+            isAnalysisExpanded = !isAnalysisExpanded;
+            const fullAnalysis = document.getElementById('fullAnalysis');
+            const toggleBtn = document.getElementById('toggleAnalysisBtn');
+            
+            if (isAnalysisExpanded) {
+                fullAnalysis.classList.remove('hidden');
+                toggleBtn.innerHTML = '<i class="fas fa-chevron-up mr-1"></i>收起分析';
+            } else {
+                fullAnalysis.classList.add('hidden');
+                toggleBtn.innerHTML = '<i class="fas fa-chevron-down mr-1"></i>查看完整分析';
+            }
+        }
+
+        // 复制分析内容
+        function copyAnalysisContent() {
+            const content = document.getElementById('aiAnalysisContent').innerText;
+            navigator.clipboard.writeText(content).then(() => {
+                showToast('分析内容已复制', 'success');
+            }).catch(() => {
+                showToast('复制失败', 'error');
+            });
+        }
+
+        // 导出分析报告
+        function exportAnalysisReport() {
+            showToast('导出功能开发中...', 'info');
+        }
+
+        // 显示提示消息
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 ${
+                type === 'success' ? 'bg-green-500' : 
+                type === 'error' ? 'bg-red-500' : 
+                type === 'warning' ? 'bg-yellow-500' : 'bg-blue-500'
+            }`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+        
+        // 加载AI助手内容
+        function loadAiAssistant() {
+            // 更新侧边栏激活状态
+            const navItems = document.querySelectorAll('#sidebarNav a');
+            navItems.forEach(item => {
+                // 移除所有高亮样式
+                item.classList.remove('bg-purple-50', 'text-purple-600');
+                item.classList.add('text-gray-600', 'hover:bg-gray-50');
+            });
+            
+            // 找到AI助手菜单项并添加激活状态
+            for (let item of navItems) {
+                if (item.innerHTML.includes('AI助手')) {
+                    // 添加高亮样式
+                    item.classList.remove('text-gray-600', 'hover:bg-gray-50');
+                    item.classList.add('bg-purple-50', 'text-purple-600');
+                    break;
+                }
+            }
+            
+            // 更新页面标题
+            document.title = 'AI 财务助手 - 轻记';
+            
+            // 更新主内容区 - 微信风格对话界面
+            const mainContent = document.getElementById('mainContent');
+            mainContent.innerHTML = `
+                <style>
+                    .wechat-chat-container {
+                        display: flex;
+                        flex-direction: column;
+                        height: calc(100vh - 6rem);
+                        background: #f5f5f5;
+                    }
+                    .wechat-header {
+                        background: white;
+                        height: 60px;
+                        padding: 0 1.5rem;
+                        border-bottom: 1px solid #e5e5eb;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        flex-shrink: 0;
+                    }
+                    .wechat-header h1 {
+                        margin: 0;
+                        font-size: 1.25rem;
+                        font-weight: 600;
+                        color: #1a1a1a;
+                    }
+                    .wechat-header-actions {
+                        display: flex;
+                        align-items: center;
+                        gap: 1rem;
+                    }
+                    .wechat-status {
+                        display: flex;
+                        align-items: center;
+                        gap: 0.5rem;
+                    }
+                    .wechat-status-dot {
+                        width: 8px;
+                        height: 8px;
+                        background: #10b981;
+                        border-radius: 50%;
+                    }
+                    .wechat-status-text {
+                        font-size: 0.75rem;
+                        color: #10b981;
+                    }
+                    .wechat-clear-btn {
+                        background: none;
+                        border: none;
+                        color: #6b7280;
+                        cursor: pointer;
+                        padding: 0.5rem;
+                        border-radius: 0.375rem;
+                        transition: all 0.2s;
+                        display: flex;
+                        align-items: center;
+                        gap: 0.25rem;
+                        font-size: 0.875rem;
+                    }
+                    .wechat-clear-btn:hover {
+                        background: #f3f4f6;
+                        color: #ef4444;
+                    }
+                    .wechat-messages {
+                        flex: 1;
+                        overflow-y: auto;
+                        padding: 1rem;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 1rem;
+                        min-height: 0;
+                    }
+                    .wechat-time-divider {
+                        text-align: center;
+                        font-size: 0.75rem;
+                        color: #999;
+                        margin: 0.5rem 0;
+                    }
+                    .wechat-message {
+                        display: flex;
+                        align-items: flex-start;
+                        gap: 0.75rem;
+                        max-width: 70%;
+                    }
+                    .wechat-message.user {
+                        align-self: flex-end;
+                        flex-direction: row-reverse;
+                    }
+                    .wechat-message.ai {
+                        align-self: flex-start;
+                    }
+                    .wechat-avatar {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 1rem;
+                        flex-shrink: 0;
+                    }
+                    .wechat-avatar.user {
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        color: white;
+                    }
+                    .wechat-avatar.ai {
+                        background: #f3f4f6;
+                        color: #6b7280;
+                    }
+                    .wechat-bubble {
+                        padding: 0.75rem 1rem;
+                        border-radius: 12px;
+                        max-width: 100%;
+                        word-wrap: break-word;
+                    }
+                    .wechat-bubble.user {
+                        background: #7e57c2;
+                        color: white;
+                        border-radius: 12px 12px 4px 12px;
+                    }
+                    .wechat-bubble.ai {
+                        background: #f3f4f6;
+                        color: #1a1a1a;
+                        border-radius: 12px 12px 12px 12px;
+                    }
+                    .wechat-input-area {
+                        background: white;
+                        height: 80px;
+                        padding: 1rem;
+                        border-top: 1px solid #e5e5eb;
+                        display: flex;
+                        gap: 0.75rem;
+                        flex-shrink: 0;
+                    }
+                    .wechat-input-box {
+                        flex: 1;
+                        display: flex;
+                        gap: 0.5rem;
+                    }
+                    .wechat-input {
+                        flex: 1;
+                        border: 1px solid #e5e5eb;
+                        border-radius: 20px;
+                        padding: 0.75rem 1rem;
+                        font-size: 0.875rem;
+                        outline: none;
+                        transition: border-color 0.2s;
+                        resize: none;
+                        overflow-y: auto;
+                    }
+                    .wechat-input:focus {
+                        border-color: #7e57c2;
+                    }
+                    .wechat-btn {
+                        width: 40px;
+                        height: 40px;
+                        border: none;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        transition: all 0.2s;
+                    }
+                    .wechat-btn:hover {
+                        transform: scale(1.05);
+                    }
+                    .wechat-voice-btn {
+                        background: #f3f4f6;
+                        color: #6b7280;
+                    }
+                    .wechat-voice-btn.recording {
+                        animation: pulse 1.5s infinite;
+                        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                        color: white;
+                    }
+                    .wechat-send-btn {
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        color: white;
+                    }
+                    .wechat-typing {
+                        display: flex;
+                        align-items: center;
+                        gap: 0.25rem;
+                        padding: 0.5rem 1rem;
+                        background: #f3f4f6;
+                        border-radius: 12px;
+                        font-size: 0.75rem;
+                        color: #6b7280;
+                    }
+                    .wechat-typing-dot {
+                        width: 6px;
+                        height: 6px;
+                        background: #9ca3af;
+                        border-radius: 50%;
+                        animation: typing 1.4s infinite;
+                    }
+                    .wechat-typing-dot:nth-child(2) {
+                        animation-delay: 0.2s;
+                    }
+                    .wechat-typing-dot:nth-child(3) {
+                        animation-delay: 0.4s;
+                    }
+                    @keyframes typing {
+                        0%, 60%, 100% { transform: translateY(0); }
+                        30% { transform: translateY(-4px); }
+                    }
+                    @keyframes pulse {
+                        0% { box-shadow: 0 0 0 0 rgba(245, 87, 108, 0.7); }
+                        70% { box-shadow: 0 0 0 10px rgba(245, 87, 108, 0); }
+                        100% { box-shadow: 0 0 0 0 rgba(245, 87, 108, 0); }
+                    }
+                    .wechat-quick-actions {
+                        display: flex;
+                        flex-wrap: wrap;
+                        gap: 0.5rem;
+                        margin-top: 0.5rem;
+                    }
+                    .wechat-quick-btn {
+                        padding: 0.5rem 1rem;
+                        background: white;
+                        border: 1px solid #e5e5eb;
+                        border-radius: 20px;
+                        font-size: 0.875rem;
+                        color: #6b7280;
+                        cursor: pointer;
+                        transition: all 0.2s;
+                    }
+                    .wechat-quick-btn:hover {
+                        background: #f9fafb;
+                        border-color: #7e57c2;
+                        color: #7e57c2;
+                    }
+                </style>
+                
+                <div class="wechat-chat-container">
+                    <!-- 顶部标题栏 -->
+                    <div class="wechat-header">
+                        <h1>AI 财务助手</h1>
+                        <div class="wechat-header-actions">
+                            <button class="wechat-clear-btn" onclick="clearConversationHistory()" title="清空对话记录">
+                                <i class="fas fa-trash-alt"></i>
+                                <span>清空</span>
+                            </button>
+                            <div class="wechat-status">
+                                <div class="wechat-status-dot"></div>
+                                <span class="wechat-status-text">在线</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 中间对话区 -->
+                    <div class="wechat-messages" id="chatContainer">
+                        <!-- AI欢迎消息 -->
+                        <div class="wechat-message ai">
+                            <div class="wechat-avatar ai">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                            <div class="wechat-bubble ai">
+                                你好！我是你的AI财务助手，可以帮你记账、分析支出、管理预算。有什么我可以帮你的吗？😊
+                                <div class="wechat-quick-actions">
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('帮我看看本月的收支情况')">本月收支分析</button>
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('帮我记一笔今天的餐饮支出')">添加支出</button>
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('查看预算执行情况')">查看预算</button>
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('导出本月账单')">导出账单</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 底部输入栏 -->
+                    <div class="wechat-input-area">
+                        <div class="wechat-input-box">
+                            <textarea 
+                                class="wechat-input" 
+                                id="userInput" 
+                                placeholder="输入你的财务问题或指令…" 
+                                rows="1"
+                                onkeydown="handleKeyDown(event)"
+                                oninput="adjustTextareaHeight(this)"
+                                onpaste="setTimeout(() => adjustTextareaHeight(this), 0)"
+                            ></textarea>
+                            <button class="wechat-btn wechat-voice-btn" onclick="startVoiceInput()">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                            <button class="wechat-btn wechat-send-btn" onclick="sendMessage()">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // 初始化AI助手功能
+            initializeAiAssistant();
+        }
+        
+        // 获取用户专属的localStorage key
+        function getUserHistoryKey() {
+            return `aiAssistantHistory_${window.currentUserId || 'guest'}`;
+        }
+        
+        // 初始化AI助手功能
+        function initializeAiAssistant() {
+            // 存储对话历史
+            if (!window.conversationHistory) {
+                window.conversationHistory = [];
+            }
+            
+            // 连接状态
+            window.isConnected = true;
+            
+            // 从localStorage加载历史记录（基于用户ID）
+            const savedHistory = localStorage.getItem(getUserHistoryKey());
+            if (savedHistory) {
+                window.conversationHistory = JSON.parse(savedHistory);
+                // 渲染历史记录
+                renderConversationHistory();
+            }
+            
+            // 更新连接状态
+            updateConnectionStatus();
+            
+            // 初始化输入框高度
+            const input = document.getElementById('userInput');
+            if (input) {
+                adjustTextareaHeight(input);
+            }
+        }
+        
+        // 渲染对话历史记录
+        function renderConversationHistory() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer || !window.conversationHistory || window.conversationHistory.length === 0) {
+                return;
+            }
+            
+            // 清空现有内容（保留欢迎消息）
+            const welcomeMessage = chatContainer.querySelector('.wechat-message.ai');
+            chatContainer.innerHTML = '';
+            
+            if (welcomeMessage) {
+                chatContainer.appendChild(welcomeMessage);
+            }
+            
+            // 渲染历史消息
+            window.conversationHistory.forEach((msg, index) => {
+                // 添加时间分隔线
+                if (index === 0 || shouldAddTimeDivider(msg.timestamp, window.conversationHistory[index - 1].timestamp)) {
+                    addTimeDividerForHistory(msg.timestamp);
+                }
+                
+                // 添加消息
+                addMessageToUI(msg.sender, msg.message, false); // false表示不保存到历史记录
+            });
+            
+            // 滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // 判断是否需要添加时间分隔线
+        function shouldAddTimeDivider(currentTimestamp, previousTimestamp) {
+            const currentTime = new Date(currentTimestamp);
+            const previousTime = new Date(previousTimestamp);
+            const hoursDiff = Math.abs(currentTime - previousTime) / (1000 * 60 * 60);
+            return hoursDiff >= 1;
+        }
+        
+        // 为历史记录添加时间分隔线
+        function addTimeDividerForHistory(timestamp) {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const date = new Date(timestamp);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            
+            let timeText = '';
+            if (date >= today) {
+                timeText = '今天';
+            } else if (date >= yesterday) {
+                timeText = '昨天';
+            } else {
+                timeText = `${date.getMonth() + 1}月${date.getDate()}日`;
+            }
+            
+            // 添加具体时间（精确到分钟）
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            timeText += ` ${hours}:${minutes}`;
+            
+            const divider = document.createElement('div');
+            divider.className = 'wechat-time-divider';
+            divider.dataset.time = timestamp;
+            divider.textContent = timeText;
+            chatContainer.appendChild(divider);
+        }
+        
+        // 清空对话历史
+        function clearConversationHistory() {
+            if (confirm('确定要清空所有对话记录吗？此操作不可恢复。')) {
+                // 清空内存中的历史记录
+                window.conversationHistory = [];
+                // 清空localStorage（基于用户ID）
+                localStorage.removeItem(getUserHistoryKey());
+                // 清空界面上的消息（保留欢迎消息）
+                const chatContainer = document.getElementById('chatContainer');
+                if (chatContainer) {
+                    // 保留欢迎消息
+                    const welcomeMessage = chatContainer.querySelector('.wechat-message.ai');
+                    chatContainer.innerHTML = '';
+                    if (welcomeMessage) {
+                        chatContainer.appendChild(welcomeMessage);
+                    }
+                }
+                // 显示清空成功提示
+                showVoiceStatus('对话记录已清空', 'success');
+            }
+        }
+        
+        // 更新连接状态显示
+        function updateConnectionStatus() {
+            const statusElement = document.querySelector('.wechat-status-text');
+            const statusDot = document.querySelector('.wechat-status-dot');
+            if (statusElement && statusDot) {
+                statusElement.textContent = window.isConnected ? '在线' : '离线';
+                if (window.isConnected) {
+                    statusDot.style.background = '#10b981';
+                    statusElement.style.color = '#10b981';
+                } else {
+                    statusDot.style.background = '#ef4444';
+                    statusElement.style.color = '#ef4444';
+                }
+            }
+        }
+        
+        // 自动调整textarea高度
+        function adjustTextareaHeight(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px'; // 最大高度150px
+        }
+        
+        // 添加消息到UI
+        function addMessageToUI(sender, message, saveToHistory = true) {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            // 添加时间分隔线
+            if (saveToHistory) {
+                addTimeDivider();
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `wechat-message ${sender}`;
+            
+            // 创建头像
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = `wechat-avatar ${sender}`;
+            if (sender === 'user') {
+                avatarDiv.innerHTML = '<i class="fas fa-user"></i>';
+            } else {
+                avatarDiv.innerHTML = '<i class="fas fa-robot"></i>';
+            }
+            
+            // 创建消息气泡
+            const bubbleDiv = document.createElement('div');
+            bubbleDiv.className = `wechat-bubble ${sender}`;
+            
+            // 处理Markdown格式
+            const formattedMessage = formatMarkdown(message);
+            bubbleDiv.innerHTML = formattedMessage;
+            
+            // 组装消息
+            messageDiv.appendChild(avatarDiv);
+            messageDiv.appendChild(bubbleDiv);
+            chatContainer.appendChild(messageDiv);
+            
+            // 滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // 保存到历史记录
+            if (saveToHistory && window.conversationHistory) {
+                window.conversationHistory.push({
+                    sender: sender,
+                    message: message,
+                    timestamp: new Date().toISOString()
+                });
+                localStorage.setItem(getUserHistoryKey(), JSON.stringify(window.conversationHistory));
+            }
+        }
+        
+        // 添加时间分隔线
+        function addTimeDivider() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const lastMessage = chatContainer.lastElementChild;
+            const now = new Date();
+            
+            // 检查是否需要添加时间分隔线
+            let shouldAddDivider = true;
+            if (lastMessage && lastMessage.classList.contains('wechat-time-divider')) {
+                const lastTime = new Date(lastMessage.dataset.time);
+                const hoursDiff = Math.abs(now - lastTime) / (1000 * 60 * 60);
+                if (hoursDiff < 1) {
+                    shouldAddDivider = false;
+                }
+            }
+            
+            if (shouldAddDivider) {
+                const divider = document.createElement('div');
+                divider.className = 'wechat-time-divider';
+                divider.dataset.time = now.toISOString();
+                
+                // 格式化时间为HH:mm
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                divider.textContent = `${hours}:${minutes}`;
+                
+                chatContainer.appendChild(divider);
+            }
+        }
+        
+        // 格式化Markdown
+        function formatMarkdown(text) {
+            // 简单的Markdown渲染
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/`(.*?)`/g, '<code>$1</code>')
+                .replace(/^\s*-\s+(.*?)$/gm, '<li>$1</li>')
+                .replace(/<li>(.*?)<\/li>/g, '<ul>$1</ul>')
+                .replace(/\n/g, '<br>');
+        }
+        
+        // 显示打字指示器
+        function showTypingIndicator() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'wechat-message ai';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
+                <div class="wechat-avatar ai">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="wechat-bubble ai">
+                    <div class="wechat-typing">
+                        <div class="wechat-typing-dot"></div>
+                        <div class="wechat-typing-dot"></div>
+                        <div class="wechat-typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(typingDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // 隐藏打字指示器
+        function hideTypingIndicator() {
+            const typingIndicator = document.getElementById('typingIndicator');
+            if (typingIndicator) {
+                typingIndicator.remove();
+            }
+        }
+        
+        // 处理回车键
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            } else if (event.key === 'Enter' && event.shiftKey) {
+                // Shift+Enter 换行，不做任何处理
+            }
+        }
+        
+        // 语音输入功能
+        function startVoiceInput() {
+            // 检查浏览器是否支持语音识别
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                showVoiceStatus('您的浏览器不支持语音输入功能，请使用Chrome浏览器。', 'error');
+                return;
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            
+            // 设置语音识别参数
+            recognition.lang = 'zh-CN';
+            recognition.continuous = false;
+            recognition.interimResults = true; // 启用实时结果
+            recognition.maxAlternatives = 1; // 只返回最佳结果
+            
+            // 显示语音识别状态
+            showVoiceStatus('正在准备语音识别...', 'info');
+            
+            recognition.onstart = function() {
+                const voiceBtn = document.querySelector('.wechat-voice-btn');
+                if (voiceBtn) {
+                    voiceBtn.style.background = 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)';
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+                    // 添加波浪动画
+                    voiceBtn.classList.add('recording');
+                    voiceBtn.title = '点击停止录音';
+                }
+                // 显示录音状态
+                showVoiceStatus('正在录音，请开始说话...', 'recording');
+                
+                // 添加点击停止录音的功能
+                voiceBtn.onclick = function() {
+                    recognition.stop();
+                    voiceBtn.onclick = startVoiceInput;
+                };
+            };
+            
+            let interimTranscript = '';
+            recognition.onresult = function(event) {
+                let finalTranscript = '';
+                interimTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                
+                const input = document.getElementById('userInput');
+                if (input) {
+                    if (interimTranscript) {
+                        // 实时显示临时结果（灰色显示）
+                        input.style.color = '#6b7280';
+                        input.value = input.value.replace(/\(正在识别.*?\)/, '') + '(' + interimTranscript + ')';
+                        adjustTextareaHeight(input);
+                    }
+                    
+                    if (finalTranscript) {
+                        // 显示最终结果（正常颜色）
+                        input.style.color = '#111827';
+                        // 如果输入框为空，直接赋值；否则追加到末尾
+                        if (input.value === '' || input.value.match(/^\(.*?\)$/)) {
+                            input.value = finalTranscript;
+                        } else {
+                            // 替换临时结果为最终结果
+                            input.value = input.value.replace(/\(正在识别.*?\)/, '') + finalTranscript;
+                        }
+                        
+                        // 自动调整textarea高度
+                        adjustTextareaHeight(input);
+                        
+                        // 显示识别完成状态
+                        showVoiceStatus('语音识别完成', 'success');
+                    }
+                }
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('语音识别错误:', event.error);
+                
+                let errorMessage = '语音识别失败';
+                switch(event.error) {
+                    case 'no-speech':
+                        errorMessage = '未检测到语音，请确认麦克风是否开启';
+                        break;
+                    case 'audio-capture':
+                        errorMessage = '无法访问麦克风，请检查权限设置';
+                        break;
+                    case 'not-allowed':
+                        errorMessage = '麦克风访问被拒绝，请允许访问后重试';
+                        break;
+                    case 'service-not-allowed':
+                        errorMessage = '语音服务不可用，请稍后重试';
+                        break;
+                    default:
+                        errorMessage = '语音识别失败，请重试';
+                }
+                
+                showVoiceStatus(errorMessage, 'error');
+            };
+            
+            recognition.onend = function() {
+                const voiceBtn = document.querySelector('.wechat-voice-btn');
+                if (voiceBtn) {
+                    voiceBtn.style.background = '#f3f4f6';
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                    voiceBtn.classList.remove('recording');
+                    voiceBtn.title = '点击开始录音';
+                    // 恢复点击事件
+                    voiceBtn.onclick = startVoiceInput;
+                }
+                
+                // 清除状态提示
+                setTimeout(() => {
+                    hideVoiceStatus();
+                }, 2000);
+            };
+            
+            // 开始语音识别
+            try {
+                recognition.start();
+            } catch (error) {
+                console.error('启动语音识别失败:', error);
+                showVoiceStatus('启动语音识别失败，请刷新页面后重试', 'error');
+            }
+        }
+        
+        // 显示语音识别状态
+        function showVoiceStatus(message, type) {
+            // 检查是否已存在状态元素
+            let statusElement = document.getElementById('voiceStatus');
+            if (!statusElement) {
+                // 创建状态元素
+                statusElement = document.createElement('div');
+                statusElement.id = 'voiceStatus';
+                statusElement.className = 'fixed bottom-20 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg transition-all duration-300';
+                document.body.appendChild(statusElement);
+            }
+            
+            // 设置样式和内容
+            statusElement.textContent = message;
+            
+            // 根据类型设置不同样式
+            switch(type) {
+                case 'recording':
+                    statusElement.className = 'fixed bottom-20 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg transition-all duration-300 bg-red-500 text-white';
+                    break;
+                case 'success':
+                    statusElement.className = 'fixed bottom-20 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg transition-all duration-300 bg-green-500 text-white';
+                    break;
+                case 'error':
+                    statusElement.className = 'fixed bottom-20 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg transition-all duration-300 bg-red-600 text-white';
+                    break;
+                default:
+                    statusElement.className = 'fixed bottom-20 left-1/2 transform -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-lg transition-all duration-300 bg-blue-500 text-white';
+            }
+            
+            // 显示元素
+            statusElement.style.opacity = '1';
+            statusElement.style.visibility = 'visible';
+        }
+        
+        // 隐藏语音识别状态
+        function hideVoiceStatus() {
+            const statusElement = document.getElementById('voiceStatus');
+            if (statusElement) {
+                statusElement.style.opacity = '0';
+                statusElement.style.visibility = 'hidden';
+            }
+        }
+        
+        // 发送快捷操作
+        function sendQuickAction(message) {
+            if (document.getElementById('userInput')) {
+                document.getElementById('userInput').value = message;
+                sendMessage();
+            }
+        }
+        
+        // 处理数据查询分析
+        async function handleQueryAnalysis(params) {
+            try {
+                const response = await fetch('/api/statistics/overview');
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    let analysisText = '📊 本月财务数据：\n';
+                    
+                    // 添加数据检查，防止undefined错误
+                    if (data.data.income !== undefined && data.data.income !== null) {
+                        analysisText += `• 总收入：¥${data.data.income.toFixed(2)}\n`;
+                    } else {
+                        analysisText += `• 总收入：¥0.00\n`;
+                    }
+                    
+                    if (data.data.expense !== undefined && data.data.expense !== null) {
+                        analysisText += `• 总支出：¥${data.data.expense.toFixed(2)}\n`;
+                    } else {
+                        analysisText += `• 总支出：¥0.00\n`;
+                    }
+                    
+                    if (data.data.balance !== undefined && data.data.balance !== null) {
+                        analysisText += `• 结余：¥${data.data.balance.toFixed(2)}\n`;
+                    } else {
+                        analysisText += `• 结余：¥0.00\n`;
+                    }
+                    
+                    analysisText += `• 记录数：${data.data.count || 0}笔\n`;
+                    
+                    addMessageToUI('ai', analysisText);
+                } else {
+                    addMessageToUI('ai', '❌ 查询失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('查询分析失败:', error);
+                addMessageToUI('ai', '❌ 查询失败，请重试。');
+            }
+        }
+        
+        // 处理预算执行查询
+        async function handleQueryBudget(params) {
+            try {
+                const response = await fetch('/api/budget');
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    let budgetText = '💰 预算执行情况：\n';
+                    
+                    // 添加数据检查，防止undefined错误
+                    if (data.data.total_budget !== undefined && data.data.total_budget !== null) {
+                        budgetText += `• 总预算：¥${data.data.total_budget.toFixed(2)}\n`;
+                    } else {
+                        budgetText += `• 总预算：¥0.00\n`;
+                    }
+                    
+                    if (data.data.used_budget !== undefined && data.data.used_budget !== null) {
+                        budgetText += `• 已使用：¥${data.data.used_budget.toFixed(2)}\n`;
+                    } else {
+                        budgetText += `• 已使用：¥0.00\n`;
+                    }
+                    
+                    if (data.data.remaining_budget !== undefined && data.data.remaining_budget !== null) {
+                        budgetText += `• 剩余：¥${data.data.remaining_budget.toFixed(2)}\n`;
+                    } else {
+                        budgetText += `• 剩余：¥0.00\n`;
+                    }
+                    
+                    if (data.data.usage_rate !== undefined && data.data.usage_rate !== null) {
+                        budgetText += `• 使用率：${data.data.usage_rate.toFixed(1)}%\n`;
+                    } else {
+                        budgetText += `• 使用率：0.0%\n`;
+                    }
+                    
+                    addMessageToUI('ai', budgetText);
+                } else {
+                    addMessageToUI('ai', '❌ 查询失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('查询预算失败:', error);
+                addMessageToUI('ai', '❌ 查询失败，请重试。');
+            }
+        }
+        
+        // 处理导出账单
+        async function handleExportData(params) {
+            try {
+                const format = params.type === 'bill' ? 'csv' : 'excel';
+                const response = await fetch(`/api/export?format=${format}`);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `账单_${params.month}.${format}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    
+                    addMessageToUI('ai', '✅ 账单导出成功！');
+                } else {
+                    addMessageToUI('ai', '❌ 导出失败，请重试。');
+                }
+            } catch (error) {
+                console.error('导出失败:', error);
+                addMessageToUI('ai', '❌ 导出失败，请重试。');
+            }
+        }
+        
+        // 处理页面跳转
+        function handleNavigate(target) {
+            const targetMap = {
+                '记账首页': '/api/main',
+                '财务分析': '/api/analysis',
+                '预算管理': '/api/budget',
+                '固定收支': '/api/main'  // 固定收支在首页
+            };
+            
+            const url = targetMap[target];
+            if (url) {
+                window.location.href = url;
+            } else {
+                addMessageToUI('ai', '❌ 未知的目标页面：' + target);
+            }
+        }
+        
+        // 处理添加固定收支
+        async function handleAddFixed(params) {
+            try {
+                const response = await fetch('/api/fixed_bills', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: params.type,
+                        amount: params.amount,
+                        category: params.category,
+                        cycle: params.cycle
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    addMessageToUI('ai', '✅ 固定收支添加成功！');
+                } else {
+                    addMessageToUI('ai', '❌ 添加失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('添加固定收支失败:', error);
+                addMessageToUI('ai', '❌ 添加固定收支失败，请重试。');
+            }
+        }
+        
+        // 处理OCR识别记账
+        function handleOcrImport(params) {
+            // 触发文件上传对话框
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    try {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        
+                        const response = await fetch('/api/ocr', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        const data = await response.json();
+                        if (data.success) {
+                            addMessageToUI('ai', '✅ 识别成功：' + JSON.stringify(data.data));
+                        } else {
+                            addMessageToUI('ai', '❌ 识别失败：' + (data.message || '未知错误'));
+                        }
+                    } catch (error) {
+                        console.error('OCR识别失败:', error);
+                        addMessageToUI('ai', '❌ 识别失败，请重试。');
+                    }
+                }
+            };
+            input.click();
+        }
+    </script>
+</body>
+</html>

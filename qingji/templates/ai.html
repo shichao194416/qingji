@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 财务助手 - 轻记</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        * { font-family: 'Noto Sans SC', sans-serif; }
+        .sidebar { transition: all 0.3s ease; }
+        .sidebar-collapsed { width: 80px; }
+        .sidebar-collapsed .menu-text { display: none; }
+        .chat-container { scroll-behavior: smooth; }
+        .message-enter { animation: messageEnter 0.3s ease-out; }
+        @keyframes messageEnter { 
+            from { opacity: 0; transform: translateY(10px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+        .dark { --tw-bg-opacity: 1; background-color: #1f2937; color: #f3f4f6; }
+        .dark .bg-white { background-color: #374151; }
+        .dark .text-gray-800 { color: #f3f4f6; }
+        .dark .text-gray-600 { color: #d1d5db; }
+        .dark .border-gray-200 { border-color: #4b5563; }
+        .dark .bg-gray-50 { background-color: #1f2937; }
+        .dark .bg-gray-100 { background-color: #374151; }
+        
+        /* 微信风格样式 */
+        .wechat-chat-container {
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 6rem);
+            background: #f5f5f5;
+        }
+        .wechat-header {
+            background: white;
+            height: 60px;
+            padding: 0 1.5rem;
+            border-bottom: 1px solid #e5e5eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+        .wechat-header h1 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+        .wechat-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .wechat-status-dot {
+            width: 8px;
+            height: 8px;
+            background: #10b981;
+            border-radius: 50%;
+        }
+        .wechat-status-text {
+            font-size: 0.75rem;
+            color: #10b981;
+        }
+        .wechat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-height: 0;
+        }
+        .wechat-time-divider {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #999;
+            margin: 0.5rem 0;
+        }
+        .wechat-message {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            max-width: 70%;
+        }
+        .wechat-message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+        .wechat-message.ai {
+            align-self: flex-start;
+        }
+        .wechat-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            flex-shrink: 0;
+        }
+        .wechat-avatar.user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .wechat-avatar.ai {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+        .wechat-bubble {
+            padding: 0.75rem 1rem;
+            border-radius: 12px;
+            max-width: 100%;
+            word-wrap: break-word;
+        }
+        .wechat-bubble.user {
+            background: #7e57c2;
+            color: white;
+            border-radius: 12px 12px 4px 12px;
+        }
+        .wechat-bubble.ai {
+            background: #f3f4f6;
+            color: #1a1a1a;
+            border-radius: 12px 12px 12px 12px;
+        }
+        .wechat-input-area {
+            background: white;
+            height: 80px;
+            padding: 1rem;
+            border-top: 1px solid #e5e5eb;
+            display: flex;
+            gap: 0.75rem;
+            flex-shrink: 0;
+        }
+        .wechat-input-box {
+            flex: 1;
+            display: flex;
+            gap: 0.5rem;
+        }
+        .wechat-input {
+            flex: 1;
+            border: 1px solid #e5e5eb;
+            border-radius: 20px;
+            padding: 0.75rem 1rem;
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.2s;
+            resize: none;
+            overflow-y: auto;
+        }
+        .wechat-input:focus {
+            border-color: #7e57c2;
+        }
+        .wechat-btn {
+            width: 40px;
+            height: 40px;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+        .wechat-btn:hover {
+            transform: scale(1.05);
+        }
+        .wechat-voice-btn {
+            background: #f3f4f6;
+            color: #6b7280;
+        }
+        .wechat-voice-btn.recording {
+            animation: pulse 1.5s infinite;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+        .wechat-send-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .wechat-typing {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            padding: 0.5rem 1rem;
+            background: #f3f4f6;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            color: #6b7280;
+        }
+        .wechat-typing-dot {
+            width: 6px;
+            height: 6px;
+            background: #9ca3af;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        .wechat-typing-dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+        .wechat-typing-dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-4px); }
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(245, 87, 108, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(245, 87, 108, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 87, 108, 0); }
+        }
+        .wechat-quick-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+        .wechat-quick-btn {
+            padding: 0.5rem 1rem;
+            background: white;
+            border: 1px solid #e5e5eb;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            color: #6b7280;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .wechat-quick-btn:hover {
+            background: #f9fafb;
+            border-color: #7e57c2;
+            color: #7e57c2;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="flex min-h-screen">
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="sidebar bg-white shadow-lg w-64 fixed h-full z-30">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-wallet text-white"></i>
+                        </div>
+                        <span class="text-xl font-bold text-gray-800">轻记</span>
+                    </div>
+                    <button onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <nav id="sidebarNav" class="mt-4 px-4">
+                <a href="/api/main" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-home w-5"></i>
+                    <span class="menu-text font-medium">首页</span>
+                </a>
+                <a href="/api/analysis" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-chart-pie w-5"></i>
+                    <span class="menu-text font-medium">财务分析</span>
+                </a>
+                <a href="/api/budget" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-coins w-5"></i>
+                    <span class="menu-text font-medium">预算管理</span>
+                </a>
+                <a href="javascript:void(0)" onclick="loadAiAssistant()" class="flex items-center space-x-3 px-4 py-3 bg-purple-50 text-purple-600 rounded-xl mb-2">
+                    <i class="fas fa-robot w-5"></i>
+                    <span class="menu-text font-medium">AI助手</span>
+                </a>
+            </nav>
+            
+            <div class="absolute bottom-0 left-0 right-0 p-4 border-t">
+                <button onclick="logout()" class="flex items-center space-x-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-xl w-full">
+                    <i class="fas fa-sign-out-alt w-5"></i>
+                    <span class="menu-text font-medium">退出登录</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 ml-64 p-6" id="mainContent">
+            <div class="wechat-chat-container">
+                <!-- 顶部标题栏 -->
+                <div class="wechat-header">
+                    <h1>AI 财务助手</h1>
+                    <div class="wechat-status">
+                        <div class="wechat-status-dot"></div>
+                        <span class="wechat-status-text">在线</span>
+                    </div>
+                </div>
+                
+                <!-- 中间对话区 -->
+                <div class="wechat-messages" id="chatContainer">
+                    <!-- AI欢迎消息 -->
+                    <div class="wechat-message ai">
+                        <div class="wechat-avatar ai">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                        <div class="wechat-bubble ai">
+                            你好！我是你的AI财务助手，可以帮你记账、分析支出、管理预算。有什么我可以帮你的吗？😊
+                            <div class="wechat-quick-actions">
+                                <button class="wechat-quick-btn" onclick="sendQuickAction('帮我看看本月的收支情况')">本月收支分析</button>
+                                <button class="wechat-quick-btn" onclick="sendQuickAction('帮我记一笔今天的餐饮支出')">添加支出</button>
+                                <button class="wechat-quick-btn" onclick="sendQuickAction('查看预算执行情况')">查看预算</button>
+                                <button class="wechat-quick-btn" onclick="sendQuickAction('导出本月账单')">导出账单</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 底部输入栏 -->
+                <div class="wechat-input-area">
+                    <div class="wechat-input-box">
+                        <textarea 
+                            class="wechat-input" 
+                            id="userInput" 
+                            placeholder="输入你的财务问题或指令…" 
+                            rows="1"
+                            onkeydown="handleKeyDown(event)"
+                            oninput="adjustTextareaHeight(this)"
+                            onpaste="setTimeout(() => adjustTextareaHeight(this), 0)"
+                        ></textarea>
+                        <button class="wechat-btn wechat-voice-btn" onclick="startVoiceInput()">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                        <button class="wechat-btn wechat-send-btn" onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            await checkAuth();
+            initializeAiAssistant();
+        });
+
+        // 检查登录状态
+        async function checkAuth() {
+            try {
+                const response = await fetch('/api/check_auth');
+                const data = await response.json();
+                if (!data.authenticated) {
+                    window.location.href = '/';
+                }
+            } catch (e) {
+                window.location.href = '/';
+            }
+        }
+
+        // 初始化AI助手功能
+        function initializeAiAssistant() {
+            // 存储对话历史
+            if (!window.conversationHistory) {
+                window.conversationHistory = [];
+            }
+            
+            // 连接状态
+            window.isConnected = true;
+            
+            // 从localStorage加载历史记录
+            const savedHistory = localStorage.getItem('aiAssistantHistory');
+            if (savedHistory) {
+                window.conversationHistory = JSON.parse(savedHistory);
+                // 注意：这里需要重新渲染对话，但由于内容已静态加载，我们不在此处实现
+            }
+            
+            // 更新连接状态
+            updateConnectionStatus();
+            
+            // 初始化输入框高度
+            const input = document.getElementById('userInput');
+            if (input) {
+                adjustTextareaHeight(input);
+            }
+        }
+
+        // 更新连接状态显示
+        function updateConnectionStatus() {
+            const statusElement = document.querySelector('.wechat-status-text');
+            const statusDot = document.querySelector('.wechat-status-dot');
+            if (statusElement && statusDot) {
+                statusElement.textContent = window.isConnected ? '在线' : '离线';
+                if (window.isConnected) {
+                    statusDot.style.background = '#10b981';
+                    statusElement.style.color = '#10b981';
+                } else {
+                    statusDot.style.background = '#ef4444';
+                    statusElement.style.color = '#ef4444';
+                }
+            }
+        }
+
+        // 自动调整textarea高度
+        function adjustTextareaHeight(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px'; // 最大高度150px
+        }
+
+        // 添加消息到UI
+        function addMessageToUI(sender, message) {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            // 添加时间分隔线
+            addTimeDivider();
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `wechat-message ${sender}`;
+            
+            // 创建头像
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = `wechat-avatar ${sender}`;
+            if (sender === 'user') {
+                avatarDiv.innerHTML = '<i class="fas fa-user"></i>';
+            } else {
+                avatarDiv.innerHTML = '<i class="fas fa-robot"></i>';
+            }
+            
+            // 创建消息气泡
+            const bubbleDiv = document.createElement('div');
+            bubbleDiv.className = `wechat-bubble ${sender}`;
+            
+            // 处理Markdown格式
+            const formattedMessage = formatMarkdown(message);
+            bubbleDiv.innerHTML = formattedMessage;
+            
+            // 组装消息
+            messageDiv.appendChild(avatarDiv);
+            messageDiv.appendChild(bubbleDiv);
+            chatContainer.appendChild(messageDiv);
+            
+            // 滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // 保存到历史记录
+            if (window.conversationHistory) {
+                window.conversationHistory.push({
+                    sender: sender,
+                    message: message,
+                    timestamp: new Date().toISOString()
+                });
+                localStorage.setItem('aiAssistantHistory', JSON.stringify(window.conversationHistory));
+            }
+        }
+
+        // 添加时间分隔线
+        function addTimeDivider() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const lastMessage = chatContainer.lastElementChild;
+            const now = new Date();
+            
+            // 检查是否需要添加时间分隔线
+            let shouldAddDivider = true;
+            if (lastMessage && lastMessage.classList.contains('wechat-time-divider')) {
+                const lastTime = new Date(lastMessage.dataset.time);
+                const hoursDiff = Math.abs(now - lastTime) / (1000 * 60 * 60);
+                if (hoursDiff < 1) {
+                    shouldAddDivider = false;
+                }
+            }
+            
+            if (shouldAddDivider) {
+                const divider = document.createElement('div');
+                divider.className = 'wechat-time-divider';
+                divider.dataset.time = now.toISOString();
+                
+                const hours = now.getHours();
+                if (hours >= 0 && hours < 6) {
+                    divider.textContent = '凌晨';
+                } else if (hours >= 6 && hours < 12) {
+                    divider.textContent = '上午';
+                } else if (hours >= 12 && hours < 18) {
+                    divider.textContent = '下午';
+                } else {
+                    divider.textContent = '晚上';
+                }
+                
+                chatContainer.appendChild(divider);
+            }
+        }
+
+        // 格式化Markdown
+        function formatMarkdown(text) {
+            // 简单的Markdown渲染
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/`(.*?)`/g, '<code>$1</code>')
+                .replace(/^\s*-\s+(.*?)$/gm, '<li>$1</li>')
+                .replace(/<li>(.*?)<\/li>/g, '<ul>$1</ul>')
+                .replace(/\n/g, '<br>');
+        }
+
+        // 显示打字指示器
+        function showTypingIndicator() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'wechat-message ai';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
+                <div class="wechat-avatar ai">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="wechat-bubble ai">
+                    <div class="wechat-typing">
+                        <div class="wechat-typing-dot"></div>
+                        <div class="wechat-typing-dot"></div>
+                        <div class="wechat-typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(typingDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        // 隐藏打字指示器
+        function hideTypingIndicator() {
+            const typingIndicator = document.getElementById('typingIndicator');
+            if (typingIndicator) {
+                typingIndicator.remove();
+            }
+        }
+
+        // 处理回车键
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            } else if (event.key === 'Enter' && event.shiftKey) {
+                // Shift+Enter 换行，不做任何处理
+            }
+        }
+
+        // 语音输入功能
+        function startVoiceInput() {
+            // 检查浏览器是否支持语音识别
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('您的浏览器不支持语音输入功能，请使用Chrome浏览器。');
+                return;
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            
+            // 设置语音识别参数
+            recognition.lang = 'zh-CN';
+            recognition.continuous = false;
+            recognition.interimResults = true; // 启用实时结果
+            
+            recognition.onstart = function() {
+                const voiceBtn = document.querySelector('.wechat-voice-btn');
+                if (voiceBtn) {
+                    voiceBtn.style.background = 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)';
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+                    // 添加波浪动画
+                    voiceBtn.classList.add('recording');
+                }
+            };
+            
+            let interimTranscript = '';
+            recognition.onresult = function(event) {
+                let finalTranscript = '';
+                interimTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                
+                const input = document.getElementById('userInput');
+                if (input) {
+                    if (finalTranscript) {
+                        // 如果输入框为空，直接赋值；否则追加到末尾
+                        if (input.value === '') {
+                            input.value = finalTranscript;
+                        } else {
+                            input.value += finalTranscript;
+                        }
+                        
+                        // 自动调整textarea高度
+                        adjustTextareaHeight(input);
+                    }
+                }
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('语音识别错误:', event.error);
+                
+                let errorMessage = '语音识别失败';
+                switch(event.error) {
+                    case 'no-speech':
+                        errorMessage = '未检测到语音，请确认麦克风是否开启';
+                        break;
+                    case 'audio-capture':
+                        errorMessage = '无法访问麦克风，请检查权限设置';
+                        break;
+                    case 'not-allowed':
+                        errorMessage = '麦克风访问被拒绝，请允许访问后重试';
+                        break;
+                    case 'service-not-allowed':
+                        errorMessage = '语音服务不可用，请稍后重试';
+                        break;
+                    default:
+                        errorMessage = '语音识别失败，请重试';
+                }
+                
+                alert(errorMessage);
+            };
+            
+            recognition.onend = function() {
+                const voiceBtn = document.querySelector('.wechat-voice-btn');
+                if (voiceBtn) {
+                    voiceBtn.style.background = '#f3f4f6';
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                    voiceBtn.classList.remove('recording');
+                }
+            };
+            
+            // 开始语音识别
+            try {
+                recognition.start();
+            } catch (error) {
+                console.error('启动语音识别失败:', error);
+                alert('启动语音识别失败，请刷新页面后重试');
+            }
+        }
+
+        // 发送消息
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            if (!input) return;
+            
+            const message = input.value.trim();
+            if (!message) return;
+            
+            // 添加用户消息到界面
+            addMessageToUI('user', message);
+            input.value = '';
+            
+            // 自动调整textarea高度
+            adjustTextareaHeight(input);
+            
+            // 显示打字指示器
+            showTypingIndicator();
+            
+            // 调用AI助手API
+            callAIAssistant(message);
+        }
+
+        // 发送快捷操作
+        function sendQuickAction(message) {
+            if (document.getElementById('userInput')) {
+                document.getElementById('userInput').value = message;
+                sendMessage();
+            }
+        }
+
+        // 调用AI助手API
+        async function callAIAssistant(message) {
+            try {
+                const response = await fetch('/api/ai/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message }),
+                });
+
+                const data = await response.json();
+                
+                // 隐藏打字指示器
+                hideTypingIndicator();
+                
+                if (data.success) {
+                    // 添加AI回复到界面
+                    addMessageToUI('ai', data.response);
+                } else {
+                    addMessageToUI('ai', '抱歉，我暂时无法回答这个问题，请稍后重试。');
+                }
+            } catch (error) {
+                console.error('调用AI助手失败:', error);
+                hideTypingIndicator();
+                addMessageToUI('ai', '网络错误，请检查网络连接后重试。');
+            }
+        }
+
+        // 侧边栏切换
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('mainContent');
+            
+            sidebar.classList.toggle('sidebar-collapsed');
+            if (sidebar.classList.contains('sidebar-collapsed')) {
+                mainContent.classList.add('ml-20');
+                mainContent.classList.remove('ml-64');
+            } else {
+                mainContent.classList.remove('ml-20');
+                mainContent.classList.add('ml-64');
+            }
+        }
+
+        // 退出登录
+        async function logout() {
+            if (!confirm('确定要退出登录吗？')) return;
+            
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (e) {
+                window.location.href = '/';
+            }
+        }
+    </script>
+    
+    <!-- 公共JavaScript -->
+    <script src="/static/js/common.js"></script>
+    
+    <!-- 初始化主题 -->
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            await initTheme();
+        });
+    </script>
+</body>
+</html>

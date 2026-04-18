@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>财务分析 - 轻记</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        * { font-family: 'Noto Sans SC', sans-serif; }
+        .sidebar { transition: all 0.3s ease; }
+        .sidebar-collapsed { width: 80px; }
+        .sidebar-collapsed .menu-text { display: none; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .loading { pointer-events: none; opacity: 0.7; }
+        .dark { --tw-bg-opacity: 1; background-color: #1f2937; color: #f3f4f6; }
+        .dark .bg-white { background-color: #374151; }
+        .dark .text-gray-800 { color: #f3f4f6; }
+        .dark .text-gray-600 { color: #d1d5db; }
+        .dark .border-gray-200 { border-color: #4b5563; }
+        .dark .bg-gray-50 { background-color: #1f2937; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+        .dark ::-webkit-scrollbar-track { background: #374151; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+        
+        .month-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .month-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 25px rgba(168, 85, 247, 0.15);
+        }
+        .month-card.selected {
+            border: 2px solid #A855F7;
+            background: linear-gradient(135deg, #f3e8ff 0%, #e9d5ff 100%);
+        }
+        .dark .month-card.selected {
+            background: linear-gradient(135deg, #4c1d95 0%, #5b21b6 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="flex min-h-screen">
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="sidebar bg-white shadow-lg w-64 fixed h-full z-30">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-wallet text-white"></i>
+                        </div>
+                        <span class="text-xl font-bold text-gray-800">轻记</span>
+                    </div>
+                    <button onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <nav class="mt-4 px-4">
+                <a href="/api/main" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-home w-5"></i>
+                    <span class="menu-text font-medium">首页</span>
+                </a>
+                <a href="/api/analysis" class="flex items-center space-x-3 px-4 py-3 bg-purple-50 text-purple-600 rounded-xl mb-2">
+                    <i class="fas fa-chart-pie w-5"></i>
+                    <span class="menu-text font-medium">财务分析</span>
+                </a>
+                <a href="/api/budget" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-coins w-5"></i>
+                    <span class="menu-text font-medium">预算管理</span>
+                </a>
+                <a href="/api/ai-assistant" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-robot w-5"></i>
+                    <span class="menu-text font-medium">AI助手</span>
+                </a>
+            </nav>
+            
+            <div class="absolute bottom-0 left-0 right-0 p-4 border-t">
+                <button onclick="logout()" class="flex items-center space-x-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-xl w-full">
+                    <i class="fas fa-sign-out-alt w-5"></i>
+                    <span class="menu-text font-medium">退出登录</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 ml-64 p-6" id="mainContent">
+            <!-- 顶部导航 -->
+            <header class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">财务分析</h1>
+                    <p class="text-gray-500 text-sm mt-1">详细了解您的收支情况</p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- 年份选择器 -->
+                    <select id="yearSelect" onchange="handleYearChange()" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-sm">
+                        <option value="2024">2024年</option>
+                        <option value="2025">2025年</option>
+                        <option value="2026" selected>2026年</option>
+                    </select>
+                    <!-- 月份选择器 -->
+                    <select id="monthSelect" onchange="handleMonthChange()" class="px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 cursor-pointer shadow-sm">
+                        <option value="0">全部月份</option>
+                        <option value="1">1月</option>
+                        <option value="2">2月</option>
+                        <option value="3">3月</option>
+                        <option value="4">4月</option>
+                        <option value="5">5月</option>
+                        <option value="6">6月</option>
+                        <option value="7">7月</option>
+                        <option value="8">8月</option>
+                        <option value="9">9月</option>
+                        <option value="10">10月</option>
+                        <option value="11">11月</option>
+                        <option value="12">12月</option>
+                    </select>
+                    <button onclick="toggleTheme()" class="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600">
+                        <i class="fas fa-moon" id="themeIcon"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- 年度结余统计模块 -->
+            <div class="grid grid-cols-12 gap-4 mb-6 fade-in">
+                <!-- 年度结余主卡片 -->
+                <div class="col-span-8 bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm mb-1" id="yearBalanceTitle">2026年结余</p>
+                            <p class="text-4xl font-bold mb-2" id="yearBalanceAmount">¥0.00</p>
+                            <p class="text-gray-500 text-sm" id="yearBalanceSubtitle">
+                                <span class="inline-flex items-center">
+                                    <i class="fas fa-arrow-up text-green-500 mr-1"></i>
+                                    本年总收入 <span id="yearTotalIncome" class="text-green-500 font-medium ml-1">¥0.00</span>
+                                </span>
+                                <span class="mx-2">|</span>
+                                <span class="inline-flex items-center">
+                                    <i class="fas fa-arrow-down text-red-500 mr-1"></i>
+                                    本年总支出 <span id="yearTotalExpense" class="text-red-500 font-medium ml-1">¥0.00</span>
+                                </span>
+                            </p>
+                        </div>
+                        <div class="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center">
+                            <i class="fas fa-wallet text-purple-500 text-2xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 本年支出卡片 -->
+                <div class="col-span-2 bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <div class="text-center">
+                        <p class="text-gray-500 text-sm mb-2">本年支出</p>
+                        <p class="text-2xl font-bold text-red-500 mb-2" id="yearExpenseCard">¥0.00</p>
+                        <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto">
+                            <i class="fas fa-arrow-down text-red-500"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 本年收入卡片 -->
+                <div class="col-span-2 bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <div class="text-center">
+                        <p class="text-gray-500 text-sm mb-2">本年收入</p>
+                        <p class="text-2xl font-bold text-green-500 mb-2" id="yearIncomeCard">¥0.00</p>
+                        <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+                            <i class="fas fa-arrow-up text-green-500"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 月份选择栏 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 fade-in border border-gray-100">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-bold text-gray-800">
+                        <i class="fas fa-calendar-alt text-purple-500 mr-2"></i>账单明细
+                    </h2>
+                    <div class="flex items-center space-x-2 text-sm text-gray-500">
+                        <span id="selectedPeriodText">2026年 全部月份</span>
+                    </div>
+                </div>
+                
+                <!-- 月份卡片滚动区域 -->
+                <div id="monthCardsContainer" class="flex space-x-3 overflow-x-auto pb-4" style="scroll-behavior: smooth;">
+                    <!-- 月份卡片将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 图表区域 -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- 支出分类饼图 -->
+                <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">
+                        <i class="fas fa-chart-pie text-purple-500 mr-2"></i>支出分类
+                    </h2>
+                    <div id="expensePieChart" class="w-full h-80"></div>
+                    <div id="expenseNoData" class="hidden flex items-center justify-center h-80 text-gray-400">
+                        <div class="text-center">
+                            <i class="fas fa-chart-pie text-4xl mb-2 opacity-50"></i>
+                            <p>暂无支出数据</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 收入分类饼图 -->
+                <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                    <h2 class="text-lg font-bold text-gray-800 mb-4">
+                        <i class="fas fa-chart-pie text-green-500 mr-2"></i>收入分类
+                    </h2>
+                    <div id="incomePieChart" class="w-full h-80"></div>
+                    <div id="incomeNoData" class="hidden flex items-center justify-center h-80 text-gray-400">
+                        <div class="text-center">
+                            <i class="fas fa-chart-pie text-4xl mb-2 opacity-50"></i>
+                            <p>暂无收入数据</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 月度趋势图 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 mb-6 border border-gray-100">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">
+                    <i class="fas fa-chart-line text-purple-500 mr-2"></i>收支趋势
+                </h2>
+                <div id="trendChart" class="w-full h-80"></div>
+                <div id="trendNoData" class="hidden flex items-center justify-center h-80 text-gray-400">
+                    <div class="text-center">
+                        <i class="fas fa-chart-line text-4xl mb-2 opacity-50"></i>
+                        <p>暂无趋势数据</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 每日消费柱状图 -->
+            <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">
+                    <i class="fas fa-chart-bar text-purple-500 mr-2"></i>每日消费
+                </h2>
+                <div id="dailyChart" class="w-full h-80"></div>
+                <div id="dailyNoData" class="hidden flex items-center justify-center h-80 text-gray-400">
+                    <div class="text-center">
+                        <i class="fas fa-chart-bar text-4xl mb-2 opacity-50"></i>
+                        <p>暂无消费数据</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/common.js"></script>
+    <script>
+        // 全局变量
+        let currentYear = new Date().getFullYear();
+        let currentMonth = 0; // 0表示全部月份
+        let expensePieChart = null;
+        let incomePieChart = null;
+        let trendChart = null;
+        let dailyChart = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            // 设置当前年份
+            document.getElementById('yearSelect').value = currentYear;
+            
+            // 初始化图表
+            initCharts();
+            
+            // 加载数据
+            await loadAllData();
+            
+            // 加载主题
+            await initTheme();
+        });
+
+        // 初始化图表实例
+        function initCharts() {
+            expensePieChart = echarts.init(document.getElementById('expensePieChart'));
+            incomePieChart = echarts.init(document.getElementById('incomePieChart'));
+            trendChart = echarts.init(document.getElementById('trendChart'));
+            dailyChart = echarts.init(document.getElementById('dailyChart'));
+            
+            // 响应式
+            window.addEventListener('resize', function() {
+                expensePieChart.resize();
+                incomePieChart.resize();
+                trendChart.resize();
+                dailyChart.resize();
+            });
+        }
+
+        // 加载所有数据
+        async function loadAllData() {
+            showLoading(true);
+            try {
+                await Promise.all([
+                    loadYearOverview(),
+                    loadMonthCards(),
+                    loadExpenseCategory(),
+                    loadIncomeCategory(),
+                    loadTrendData(),
+                    loadDailyData()
+                ]);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 显示加载状态
+        function showLoading(show) {
+            if (show) {
+                document.body.classList.add('loading');
+            } else {
+                document.body.classList.remove('loading');
+            }
+        }
+
+        // 处理年份变化
+        async function handleYearChange() {
+            currentYear = parseInt(document.getElementById('yearSelect').value);
+            updateSelectedPeriodText();
+            await loadAllData();
+        }
+
+        // 处理月份变化
+        async function handleMonthChange() {
+            currentMonth = parseInt(document.getElementById('monthSelect').value);
+            updateSelectedPeriodText();
+            updateMonthCardsSelection();
+            await loadAllData();
+        }
+
+        // 更新已选周期文本
+        function updateSelectedPeriodText() {
+            const yearText = `${currentYear}年`;
+            const monthText = currentMonth === 0 ? '全部月份' : `${currentMonth}月`;
+            document.getElementById('selectedPeriodText').textContent = `${yearText} ${monthText}`;
+        }
+
+        // 加载年度概览
+        async function loadYearOverview() {
+            try {
+                const response = await fetch(`/api/statistics/yearly?year=${currentYear}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const yearData = data.data;
+                    
+                    // 更新标题
+                    document.getElementById('yearBalanceTitle').textContent = `${currentYear}年结余`;
+                    
+                    // 更新结余金额
+                    const balance = yearData.total_income - yearData.total_expense;
+                    const balanceEl = document.getElementById('yearBalanceAmount');
+                    balanceEl.textContent = `¥${Math.abs(balance).toFixed(2)}`;
+                    if (balance > 0) {
+                        balanceEl.className = 'text-4xl font-bold mb-2 text-green-500';
+                    } else if (balance < 0) {
+                        balanceEl.className = 'text-4xl font-bold mb-2 text-red-500';
+                    } else {
+                        balanceEl.className = 'text-4xl font-bold mb-2 text-gray-400';
+                    }
+                    
+                    // 更新总收入和总支出
+                    document.getElementById('yearTotalIncome').textContent = `¥${yearData.total_income.toFixed(2)}`;
+                    document.getElementById('yearTotalExpense').textContent = `¥${yearData.total_expense.toFixed(2)}`;
+                    
+                    // 更新卡片数据
+                    document.getElementById('yearIncomeCard').textContent = `¥${yearData.total_income.toFixed(2)}`;
+                    document.getElementById('yearExpenseCard').textContent = `¥${yearData.total_expense.toFixed(2)}`;
+                }
+            } catch (e) {
+                console.error('加载年度概览失败:', e);
+            }
+        }
+
+        // 加载月份卡片
+        async function loadMonthCards() {
+            try {
+                const response = await fetch(`/api/statistics/monthly?year=${currentYear}`);
+                const data = await response.json();
+                
+                const container = document.getElementById('monthCardsContainer');
+                container.innerHTML = '';
+                
+                for (let month = 1; month <= 12; month++) {
+                    const monthData = data.data[month] || { income: 0, expense: 0 };
+                    const balance = monthData.income - monthData.expense;
+                    const isSelected = currentMonth === month;
+                    
+                    const card = document.createElement('div');
+                    card.className = `month-card flex-shrink-0 w-32 bg-white rounded-xl border-2 border-gray-100 p-4 ${isSelected ? 'selected' : ''}`;
+                    card.dataset.month = month;
+                    card.onclick = () => selectMonth(month);
+                    
+                    card.innerHTML = `
+                        <div class="text-center">
+                            <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center mx-auto mb-2">
+                                <span class="text-purple-600 font-bold">${month}月</span>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-xs text-gray-500">支出</p>
+                                <p class="text-sm font-bold text-red-500">¥${monthData.expense.toFixed(2)}</p>
+                                <p class="text-xs text-gray-500">收入</p>
+                                <p class="text-sm font-bold text-green-500">¥${monthData.income.toFixed(2)}</p>
+                                <p class="text-xs text-gray-500">结余</p>
+                                <p class="text-sm font-bold ${balance >= 0 ? 'text-green-500' : 'text-red-500'}">¥${Math.abs(balance).toFixed(2)}</p>
+                            </div>
+                        </div>
+                    `;
+                    
+                    container.appendChild(card);
+                }
+            } catch (e) {
+                console.error('加载月份卡片失败:', e);
+            }
+        }
+
+        // 更新月份卡片选中状态
+        function updateMonthCardsSelection() {
+            document.querySelectorAll('.month-card').forEach(card => {
+                if (parseInt(card.dataset.month) === currentMonth) {
+                    card.classList.add('selected');
+                } else {
+                    card.classList.remove('selected');
+                }
+            });
+        }
+
+        // 选择月份
+        async function selectMonth(month) {
+            // 更新选择器
+            document.getElementById('monthSelect').value = month;
+            currentMonth = month;
+            
+            // 更新卡片选中状态
+            updateMonthCardsSelection();
+            
+            // 更新文本
+            updateSelectedPeriodText();
+            
+            // 重新加载数据
+            await loadAllData();
+        }
+
+        // 加载支出分类
+        async function loadExpenseCategory() {
+            try {
+                let url = `/api/statistics/category?year=${currentYear}&type=expense`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('expensePieChart');
+                const noDataEl = document.getElementById('expenseNoData');
+                
+                if (data.success && data.data.length > 0) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'item',
+                            formatter: '{b}: ¥{c} ({d}%)'
+                        },
+                        legend: {
+                            orient: 'vertical',
+                            right: 10,
+                            top: 'center'
+                        },
+                        series: [{
+                            type: 'pie',
+                            radius: ['40%', '70%'],
+                            center: ['40%', '50%'],
+                            itemStyle: {
+                                borderRadius: 10,
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: false
+                            },
+                            emphasis: {
+                                label: {
+                                    show: true,
+                                    fontSize: 14,
+                                    fontWeight: 'bold'
+                                }
+                            },
+                            data: data.data.map(item => ({
+                                value: item.amount,
+                                name: item.category_name
+                            }))
+                        }]
+                    };
+                    
+                    expensePieChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载支出分类失败:', e);
+            }
+        }
+
+        // 加载收入分类
+        async function loadIncomeCategory() {
+            try {
+                let url = `/api/statistics/category?year=${currentYear}&type=income`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('incomePieChart');
+                const noDataEl = document.getElementById('incomeNoData');
+                
+                if (data.success && data.data.length > 0) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'item',
+                            formatter: '{b}: ¥{c} ({d}%)'
+                        },
+                        legend: {
+                            orient: 'vertical',
+                            right: 10,
+                            top: 'center'
+                        },
+                        series: [{
+                            type: 'pie',
+                            radius: ['40%', '70%'],
+                            center: ['40%', '50%'],
+                            itemStyle: {
+                                borderRadius: 10,
+                                borderColor: '#fff',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: false
+                            },
+                            emphasis: {
+                                label: {
+                                    show: true,
+                                    fontSize: 14,
+                                    fontWeight: 'bold'
+                                }
+                            },
+                            data: data.data.map(item => ({
+                                value: item.amount,
+                                name: item.category_name
+                            }))
+                        }]
+                    };
+                    
+                    incomePieChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载收入分类失败:', e);
+            }
+        }
+
+        // 加载趋势数据
+        async function loadTrendData() {
+            try {
+                let url = `/api/statistics/trend?year=${currentYear}`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('trendChart');
+                const noDataEl = document.getElementById('trendNoData');
+                
+                if (data.success && (data.data.income.length > 0 || data.data.expense.length > 0)) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: {
+                                type: 'cross'
+                            }
+                        },
+                        legend: {
+                            data: ['收入', '支出'],
+                            bottom: 0
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '12%',
+                            top: '10%',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            type: 'category',
+                            boundaryGap: false,
+                            data: data.data.labels
+                        },
+                        yAxis: {
+                            type: 'value',
+                            axisLabel: {
+                                formatter: '¥{value}'
+                            }
+                        },
+                        series: [
+                            {
+                                name: '收入',
+                                type: 'line',
+                                smooth: true,
+                                data: data.data.income,
+                                itemStyle: { color: '#22C55E' },
+                                areaStyle: {
+                                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                        { offset: 0, color: 'rgba(34, 197, 94, 0.3)' },
+                                        { offset: 1, color: 'rgba(34, 197, 94, 0.05)' }
+                                    ])
+                                }
+                            },
+                            {
+                                name: '支出',
+                                type: 'line',
+                                smooth: true,
+                                data: data.data.expense,
+                                itemStyle: { color: '#EF4444' },
+                                areaStyle: {
+                                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                        { offset: 0, color: 'rgba(239, 68, 68, 0.3)' },
+                                        { offset: 1, color: 'rgba(239, 68, 68, 0.05)' }
+                                    ])
+                                }
+                            }
+                        ]
+                    };
+                    
+                    trendChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载趋势数据失败:', e);
+            }
+        }
+
+        // 加载每日数据
+        async function loadDailyData() {
+            try {
+                let url = `/api/statistics/daily?year=${currentYear}`;
+                if (currentMonth > 0) {
+                    url += `&month=${currentMonth}`;
+                }
+                
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const chartEl = document.getElementById('dailyChart');
+                const noDataEl = document.getElementById('dailyNoData');
+                
+                if (data.success && data.data.length > 0) {
+                    chartEl.classList.remove('hidden');
+                    noDataEl.classList.add('hidden');
+                    
+                    const option = {
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: {
+                                type: 'shadow'
+                            },
+                            formatter: function(params) {
+                                let str = params[0].name + '<br/>';
+                                params.forEach(param => {
+                                    str += param.marker + param.seriesName + ': ¥' + param.value + '<br/>';
+                                });
+                                return str;
+                            }
+                        },
+                        legend: {
+                            data: ['支出'],
+                            bottom: 0
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '12%',
+                            top: '10%',
+                            containLabel: true
+                        },
+                        xAxis: {
+                            type: 'category',
+                            data: data.data.map(item => item.date),
+                            axisLabel: {
+                                rotate: currentMonth > 0 ? 0 : 45
+                            }
+                        },
+                        yAxis: {
+                            type: 'value',
+                            axisLabel: {
+                                formatter: '¥{value}'
+                            }
+                        },
+                        series: [{
+                            name: '支出',
+                            type: 'bar',
+                            data: data.data.map(item => item.amount),
+                            itemStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: '#EF4444' },
+                                    { offset: 1, color: '#FCA5A5' }
+                                ]),
+                                borderRadius: [4, 4, 0, 0]
+                            },
+                            barWidth: '60%'
+                        }]
+                    };
+                    
+                    dailyChart.setOption(option);
+                } else {
+                    chartEl.classList.add('hidden');
+                    noDataEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error('加载每日数据失败:', e);
+            }
+        }
+
+        // 切换主题
+        async function toggleTheme() {
+            const isDark = document.body.classList.toggle('dark');
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            updateThemeIcon(isDark);
+            
+            try {
+                await updateProfile({ theme: isDark ? 'dark' : 'light' });
+            } catch (e) {
+                console.error('更新主题失败:', e);
+            }
+        }
+
+        // 更新主题图标
+        function updateThemeIcon(isDark) {
+            const icon = document.getElementById('themeIcon');
+            if (icon) {
+                icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+            }
+        }
+
+        // 切换侧边栏
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('mainContent');
+            
+            if (!sidebar || !mainContent) return;
+            
+            sidebar.classList.toggle('sidebar-collapsed');
+            
+            if (sidebar.classList.contains('sidebar-collapsed')) {
+                mainContent.style.marginLeft = '80px';
+            } else {
+                mainContent.style.marginLeft = '256px';
+            }
+        }
+
+        // 退出登录
+        async function logout() {
+            try {
+                await apiRequest('/logout', { method: 'POST' });
+            } catch (e) {
+                // 忽略错误
+            }
+            window.location.href = '/';
+        }
+
+        // 初始化主题
+        async function initTheme() {
+            try {
+                const user = await checkAuth();
+                if (user && user.theme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                    document.body.classList.add('dark');
+                    updateThemeIcon(true);
+                }
+            } catch (e) {
+                // 忽略错误
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,3414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>首页 - 轻记</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        * { font-family: 'Noto Sans SC', sans-serif; }
+        .sidebar { transition: all 0.3s ease; }
+        .sidebar-collapsed { width: 80px; }
+        .sidebar-collapsed .menu-text { display: none; }
+        .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+        .bill-item:hover { background: #f8fafc; }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .loading { pointer-events: none; opacity: 0.7; }
+        .dark { --tw-bg-opacity: 1; background-color: #1f2937; color: #f3f4f6; }
+        .dark .bg-white { background-color: #374151; }
+        .dark .text-gray-800 { color: #f3f4f6; }
+        .dark .text-gray-600 { color: #d1d5db; }
+        .dark .border-gray-200 { border-color: #4b5563; }
+        .dark .bg-gray-50 { background-color: #1f2937; }
+        .dark .bg-indigo-50 { background-color: #312e81; }
+        .dark .bg-indigo-100 { background-color: #3730a3; }
+        .dark #batchActionsBar { background-color: #312e81; border-color: #4338ca; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        .dark ::-webkit-scrollbar-track { background: #374151; }
+        .dark ::-webkit-scrollbar-thumb { background: #4b5563; }
+        
+        /* 批量管理模式样式 */
+        .bill-checkbox:checked {
+            background-color: #4f46e5;
+            border-color: #4f46e5;
+        }
+        
+        /* 记账记录标题悬停效果 */
+        .record-title {
+            transition: color 0.2s ease;
+        }
+        .record-title:hover {
+            color: #7c3aed;
+        }
+        .record-title:hover i {
+            color: #7c3aed;
+        }
+        }
+        .bill-item.selected {
+            background-color: #eef2ff;
+            border-color: #c7d2fe;
+        }
+        .dark .bill-item.selected {
+            background-color: #312e81;
+            border-color: #4338ca;
+        }
+        
+        /* 批量操作下拉菜单样式 */
+        #batchMenu {
+            animation: slideDown 0.2s ease-out;
+        }
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        #batchMenu button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        #batchMenu button:not(:disabled):hover {
+            background-color: #f3f4f6;
+        }
+        .dark #batchMenu {
+            background-color: #374151;
+            border-color: #4b5563;
+        }
+        .dark #batchMenu button {
+            color: #f3f4f6;
+        }
+        .dark #batchMenu button:not(:disabled):hover {
+            background-color: #4b5563;
+        }
+        .dark #batchMenu .border-t {
+            border-color: #4b5563;
+        }
+        @media (max-width: 768px) {
+            #batchMenu {
+                left: auto;
+                right: 0;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="flex min-h-screen">
+        <!-- 侧边栏 -->
+        <aside id="sidebar" class="sidebar bg-white shadow-lg w-64 fixed h-full z-30">
+            <div class="p-6">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-wallet text-white"></i>
+                        </div>
+                        <span class="text-xl font-bold text-gray-800">轻记</span>
+                    </div>
+                    <button onclick="toggleSidebar()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <nav class="mt-4 px-4" id="sidebarNav">
+                <a href="/api/main" class="flex items-center space-x-3 px-4 py-3 bg-purple-50 text-purple-600 rounded-xl mb-2">
+                    <i class="fas fa-home w-5"></i>
+                    <span class="menu-text font-medium">首页</span>
+                </a>
+                <a href="/api/analysis" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-chart-pie w-5"></i>
+                    <span class="menu-text font-medium">财务分析</span>
+                </a>
+                <a href="/api/budget" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-coins w-5"></i>
+                    <span class="menu-text font-medium">预算管理</span>
+                </a>
+                <a href="javascript:void(0)" onclick="loadAiAssistant()" class="flex items-center space-x-3 px-4 py-3 text-gray-600 hover:bg-gray-50 rounded-xl mb-2">
+                    <i class="fas fa-robot w-5"></i>
+                    <span class="menu-text font-medium">AI助手</span>
+                </a>
+
+            </nav>
+            
+            <div class="absolute bottom-0 left-0 right-0 p-4 border-t">
+                <button onclick="logout()" class="flex items-center space-x-3 px-4 py-3 text-red-600 hover:bg-red-50 rounded-xl w-full">
+                    <i class="fas fa-sign-out-alt w-5"></i>
+                    <span class="menu-text font-medium">退出登录</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 ml-64 p-6" id="mainContent">
+            <!-- 顶部导航 -->
+            <header class="flex items-center justify-between mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">记账首页</h1>
+                    <p class="text-gray-500 text-sm mt-1">欢迎回来，<span id="username">用户</span></p>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="toggleTheme()" class="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600">
+                        <i class="fas fa-moon" id="themeIcon"></i>
+                    </button>
+                    <button onclick="showImportModal()" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                        <i class="fas fa-upload mr-2"></i>导入
+                    </button>
+                    <button onclick="showExportModal()" class="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                        <i class="fas fa-download mr-2"></i>导出
+                    </button>
+                </div>
+            </header>
+
+            <!-- 数据概览卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                <!-- 本月收入 -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm card-hover transition-all">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">本月收入</p>
+                            <p class="text-2xl font-bold text-green-500 mt-1" id="monthIncome">0.00</p>
+                        </div>
+                        <div class="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-arrow-trend-up text-green-500"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 本月支出 -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm card-hover transition-all">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">本月支出</p>
+                            <p class="text-2xl font-bold text-orange-500 mt-1" id="monthExpense">0.00</p>
+                        </div>
+                        <div class="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-calendar-alt text-orange-500"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 总结余 -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm card-hover transition-all">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">总结余</p>
+                            <p class="text-2xl font-bold text-purple-500 mt-1" id="totalBalance">0.00</p>
+                        </div>
+                        <div class="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-wallet text-purple-500"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 储蓄率 -->
+                <div class="bg-white rounded-2xl p-5 shadow-sm card-hover transition-all">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm">储蓄率</p>
+                            <p class="text-2xl font-bold text-blue-500 mt-1" id="savingRate">0%</p>
+                        </div>
+                        <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                            <i class="fas fa-piggy-bank text-blue-500"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+
+                <!-- 记账表单 -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <h2 class="text-lg font-bold text-gray-800 mb-4">
+                            <i class="fas fa-plus-circle text-purple-500 mr-2"></i>添加记账
+                        </h2>
+                        
+                        <!-- OCR按钮 -->
+                        <button onclick="showOcrModal()" class="w-full mb-4 px-4 py-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-xl hover:from-blue-600 hover:to-purple-600 transition-all">
+                            <i class="fas fa-camera mr-2"></i>微信/支付宝截图识别
+                        </button>
+                        
+                        <form id="billForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">收支类型</label>
+                                <div class="flex space-x-2">
+                                    <label class="flex-1 cursor-pointer">
+                                        <input type="radio" name="type" value="expense" checked class="hidden">
+                                        <div class="type-btn px-4 py-2 text-center rounded-lg border-2 border-red-200 bg-red-50 text-red-600" data-type="expense">
+                                            <i class="fas fa-minus-circle mr-1"></i>支出
+                                        </div>
+                                    </label>
+                                    <label class="flex-1 cursor-pointer">
+                                        <input type="radio" name="type" value="income" class="hidden">
+                                        <div class="type-btn px-4 py-2 text-center rounded-lg border-2 border-gray-200 text-gray-600" data-type="income">
+                                            <i class="fas fa-plus-circle mr-1"></i>收入
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">金额</label>
+                                <input type="number" name="amount" step="0.01" required
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                    placeholder="0.00">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">日期</label>
+                                <input type="date" name="date" required
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">分类</label>
+                                <select name="category_id" id="addCategorySelect" required
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                                    <option value="">请选择分类</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-600 mb-2">备注</label>
+                                <input type="text" name="description"
+                                    class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                    placeholder="可选备注">
+                            </div>
+                            
+                            <button type="submit" id="submitBtn"
+                                class="w-full px-4 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition-all">
+                                <i class="fas fa-check mr-2"></i>保存
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 账单列表 -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <!-- 标题区域 -->
+                        <div class="mb-4">
+                            <!-- 第一行：标题 -->
+                            <div class="flex items-center" style="margin-bottom: 16px">
+                                <div class="flex items-center" style="gap: 8px">
+                                    <i class="fas fa-list text-purple-500" style="font-size: 16px; line-height: 1"></i>
+                                    <h2 class="font-bold" style="font-size: 18px; color: #333333; line-height: 1; white-space: nowrap">记账记录</h2>
+                                </div>
+                            </div>
+                            
+                            <!-- 第二行：操作区 -->
+                            <div class="flex items-center" style="gap: 16px">
+                                <input type="date" id="dateFilter" class="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" style="height: 38px">
+                                <button onclick="goToToday()" class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 text-sm whitespace-nowrap" style="height: 38px">
+                                    今天
+                                </button>
+                                <input type="text" id="searchInput" placeholder="搜索备注..."
+                                    class="px-2 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" style="height: 38px; width: 140px">
+                                <select id="filterType" class="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500" style="height: 38px">
+                                    <option value="">全部类型</option>
+                                    <option value="expense">支出</option>
+                                    <option value="income">收入</option>
+                                </select>
+                                <button id="batchModeBtn" onclick="toggleBatchMode()" class="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 text-sm whitespace-nowrap" style="height: 38px">
+                                    <i class="fas fa-tasks mr-1"></i>批量管理
+                                </button>
+                            </div>
+                            
+                            <!-- 分割线 -->
+                            <div style="height: 1px; background: linear-gradient(to right, transparent, #A855F7, transparent); margin: 16px 0;"></div>
+                        </div>
+                        
+                        <!-- 批量操作栏 -->
+                        <div id="batchActionsBar" class="hidden mb-4 p-3 bg-indigo-50 rounded-xl border border-indigo-200">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <div class="flex items-center space-x-3">
+                                    <label class="flex items-center space-x-2 cursor-pointer">
+                                        <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll()" class="w-4 h-4 text-indigo-500 rounded">
+                                        <span class="text-sm text-gray-700">全选</span>
+                                    </label>
+                                    <span id="selectedCount" class="text-sm text-indigo-600 font-medium">已选 0 条</span>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <button id="batchDeleteBtn" onclick="batchDeleteBills()" disabled class="px-2 py-1 bg-red-500 text-white rounded text-xs hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                                        <i class="fas fa-trash mr-1"></i>删除
+                                    </button>
+                                    <button id="batchCategoryBtn" onclick="showBatchCategoryModal()" disabled class="px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                                        <i class="fas fa-edit mr-1"></i>修改分类
+                                    </button>
+                                    <button id="batchExportBtn" onclick="batchExportBills()" disabled class="px-2 py-1 bg-green-500 text-white rounded text-xs hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                                        <i class="fas fa-download mr-1"></i>导出
+                                    </button>
+                                    <button onclick="toggleBatchMode()" class="px-2 py-1 bg-gray-400 text-white rounded text-xs hover:bg-gray-500 transition-all">
+                                        <i class="fas fa-times mr-1"></i>取消
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 今日收支统计 -->
+                        <div class="flex items-center space-x-4 mb-4 p-3 bg-gray-50 rounded-xl">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-arrow-up text-green-500 text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-gray-500">今日收入</p>
+                                    <p class="text-sm font-bold text-green-500" id="todayIncome">0.00</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+                                    <i class="fas fa-arrow-down text-red-500 text-sm"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs text-gray-500">今日支出</p>
+                                    <p class="text-sm font-bold text-red-500" id="todayExpense">0.00</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div id="billList" class="space-y-2 max-h-[500px] overflow-y-auto">
+                            <div class="text-center py-8 text-gray-400">
+                                <i class="fas fa-inbox text-4xl mb-3"></i>
+                                <p>暂无记账记录</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 分页 -->
+                        <div id="pagination" class="flex justify-center mt-4 space-x-1"></div>
+                    </div>
+                </div>
+
+                <!-- 固定收支管理 -->
+                <div class="lg:col-span-1">
+                    <div class="bg-white rounded-2xl shadow-sm p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-lg font-bold text-gray-800">
+                                <i class="fas fa-calendar-check text-purple-500 mr-2"></i>固定收支
+                            </h2>
+                            <button onclick="showFixedBillModal()" class="px-3 py-1 bg-purple-500 text-white rounded-lg text-sm hover:bg-purple-600">
+                                <i class="fas fa-plus mr-1"></i>添加
+                            </button>
+                        </div>
+                        
+                        <!-- 类型切换 -->
+                        <div class="flex space-x-2 mb-4">
+                            <button onclick="switchFixedType('income')" id="fixedIncomeBtn" class="flex-1 px-3 py-2 text-center rounded-lg border-2 border-green-200 bg-green-50 text-green-600 text-sm">
+                                <i class="fas fa-arrow-up mr-1"></i>固定收入
+                            </button>
+                            <button onclick="switchFixedType('expense')" id="fixedExpenseBtn" class="flex-1 px-3 py-2 text-center rounded-lg border-2 border-gray-200 text-gray-600 text-sm">
+                                <i class="fas fa-arrow-down mr-1"></i>固定支出
+                            </button>
+                        </div>
+                        
+                        <!-- 固定收支列表 -->
+                        <div id="fixedBillList" class="space-y-2 max-h-[400px] overflow-y-auto">
+                            <div class="text-center py-8 text-gray-400">
+                                <i class="fas fa-calendar-times text-3xl mb-2"></i>
+                                <p class="text-sm">暂无固定收支</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 添加自定义分类弹窗 -->
+    <div id="addCategoryModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">添加自定义分类</h3>
+                <button onclick="closeAddCategoryModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="addCategoryForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">分类名称</label>
+                    <input type="text" name="categoryName" id="categoryName" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        placeholder="请输入分类名称">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">分类类型</label>
+                    <select name="categoryType" id="categoryType" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button type="button" onclick="closeAddCategoryModal()" class="flex-1 px-4 py-3 bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-300">
+                        取消
+                    </button>
+                    <button type="submit" class="flex-1 px-4 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                        <i class="fas fa-plus mr-2"></i>添加
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 分类管理弹窗 -->
+    <div id="categoryManageModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-2xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">分类管理</h3>
+                <button onclick="closeCategoryManageModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="flex space-x-2 mb-4">
+                    <button onclick="filterCategoryManage('expense')" id="manageExpenseBtn" class="flex-1 px-4 py-2 bg-red-100 text-red-600 rounded-lg">
+                        <i class="fas fa-arrow-down mr-2"></i>支出分类
+                    </button>
+                    <button onclick="filterCategoryManage('income')" id="manageIncomeBtn" class="flex-1 px-4 py-2 bg-green-100 text-green-600 rounded-lg">
+                        <i class="fas fa-arrow-up mr-2"></i>收入分类
+                    </button>
+                </div>
+                
+                <div id="categoryManageList" class="space-y-2 max-h-[400px] overflow-y-auto">
+                    <!-- 分类列表将在这里显示 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OCR识别弹窗 -->
+    <div id="ocrModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">OCR截图识别</h3>
+                <button onclick="closeOcrModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div id="ocrUploadArea" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-purple-500 transition-all"
+                onclick="document.getElementById('ocrFile').click()">
+                <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                <p class="text-gray-500">点击上传微信/支付宝截图</p>
+                <p class="text-gray-400 text-sm mt-1">支持 JPG、PNG 格式</p>
+                <input type="file" id="ocrFile" accept="image/*" class="hidden" onchange="handleOcrUpload(this)">
+            </div>
+            
+            <div id="ocrLoading" class="hidden py-8 text-center">
+                <i class="fas fa-spinner fa-spin text-3xl text-purple-500 mb-3"></i>
+                <p class="text-gray-500">正在识别中...</p>
+            </div>
+            
+            <div id="ocrResult" class="hidden mt-4">
+                <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                    <p class="text-sm text-gray-500 mb-2">识别结果：共 <span id="ocrCount" class="font-bold text-purple-500">0</span> 条记录</p>
+                    <div id="ocrRecordsList" class="space-y-3 max-h-[300px] overflow-y-auto">
+                        <!-- 多条记录将在这里显示 -->
+                    </div>
+                </div>
+                <button onclick="saveSelectedOcrBills()" class="w-full px-4 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                    <i class="fas fa-check mr-2"></i>保存选中的记录
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导入弹窗 -->
+    <div id="importModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">导入账单数据</h3>
+                <button onclick="closeImportModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div id="importUploadArea" class="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center cursor-pointer hover:border-blue-500 transition-all"
+                onclick="document.getElementById('importFile').click()">
+                <i class="fas fa-file-upload text-4xl text-gray-400 mb-3"></i>
+                <p class="text-gray-500">点击上传 CSV 或 JSON 文件</p>
+                <p class="text-gray-400 text-sm mt-1">支持从其他记账软件导出的数据</p>
+                <input type="file" id="importFile" accept=".csv,.json" class="hidden" onchange="handleImportUpload(this)">
+            </div>
+            
+            <div id="importLoading" class="hidden py-8 text-center">
+                <i class="fas fa-spinner fa-spin text-3xl text-blue-500 mb-3"></i>
+                <p class="text-gray-500">正在导入中...</p>
+            </div>
+            
+            <div id="importResult" class="hidden mt-4">
+                <div class="bg-gray-50 rounded-xl p-4 mb-4">
+                    <p class="text-sm" id="importMessage"></p>
+                </div>
+                <button onclick="closeImportModal()" class="w-full px-4 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                    <i class="fas fa-check mr-2"></i>完成
+                </button>
+            </div>
+            
+            <!-- 导入格式说明 -->
+            <div class="mt-4 p-4 bg-gray-50 rounded-xl text-sm">
+                <p class="font-medium text-gray-700 mb-2">CSV文件格式说明：</p>
+                <p class="text-gray-600">第一行为表头，需包含：日期、金额、类型（支出/收入）、分类、备注</p>
+                <p class="text-gray-500 mt-1">示例：2024-01-15,28.50,支出,餐饮,午餐</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导出弹窗 -->
+    <div id="exportModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">导出账单</h3>
+                <button onclick="closeExportModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3">
+                <button onclick="exportBills('csv')" class="w-full px-4 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                    <i class="fas fa-file-csv mr-2"></i>导出为 CSV (Excel)
+                </button>
+                <button onclick="exportBills('json')" class="w-full px-4 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                    <i class="fas fa-file-code mr-2"></i>导出为 JSON
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量修改分类弹窗 -->
+    <div id="batchCategoryModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">批量修改分类</h3>
+                <button onclick="closeBatchCategoryModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">选择新分类</label>
+                    <select id="batchCategorySelect" class="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <option value="">请选择新分类</option>
+                    </select>
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button onclick="closeBatchCategoryModal()" class="flex-1 px-4 py-3 bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-300">
+                        取消
+                    </button>
+                    <button id="confirmBatchCategoryBtn" onclick="confirmBatchCategoryChange()" class="flex-1 px-4 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                        确认修改
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量导出弹窗 -->
+    <div id="batchExportModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">批量导出账单</h3>
+                <button onclick="closeBatchExportModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-3">
+                <button onclick="confirmBatchExport('csv')" class="w-full px-4 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600">
+                    <i class="fas fa-file-csv mr-2"></i>导出为 CSV (Excel)
+                </button>
+                <button onclick="confirmBatchExport('json')" class="w-full px-4 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                    <i class="fas fa-file-code mr-2"></i>导出为 JSON
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑账单弹窗 -->
+    <div id="editModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">编辑账单</h3>
+                <button onclick="closeEditModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="editForm" class="space-y-4">
+                <input type="hidden" name="id" id="editId">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">收支类型</label>
+                    <select name="type" id="editType" class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">金额</label>
+                    <input type="number" name="amount" id="editAmount" step="0.01" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">日期</label>
+                    <input type="date" name="date" id="editDate" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">分类</label>
+                    <select name="category_id" id="editCategory" class="w-full px-4 py-3 border border-gray-200 rounded-lg"></select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">备注</label>
+                    <input type="text" name="description" id="editDescription"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button type="button" onclick="closeEditModal()" class="flex-1 px-4 py-3 bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-300">
+                        取消
+                    </button>
+                    <button type="submit" class="flex-1 px-4 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                        保存修改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+
+
+
+    <!-- 固定收支弹窗 -->
+    <div id="fixedBillModal" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800" id="fixedBillModalTitle">添加固定收支</h3>
+                <button onclick="closeFixedBillModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="fixedBillForm" class="space-y-4">
+                <input type="hidden" name="id" id="fixedBillId">
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">收支类型</label>
+                    <select name="type" id="fixedBillType" class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">名称</label>
+                    <input type="text" name="name" id="fixedBillName" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg" placeholder="例如：房租、工资">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">金额</label>
+                    <input type="number" name="amount" id="fixedBillAmount" step="0.01" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg" placeholder="0.00">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">周期</label>
+                    <select name="cycle" id="fixedBillCycle" class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                        <option value="daily">每日</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly" selected>每月</option>
+                        <option value="yearly">每年</option>
+                    </select>
+                </div>
+                
+                <div id="monthlyOption" class="">
+                    <label class="block text-sm font-medium text-gray-600 mb-2">每月几号</label>
+                    <input type="number" name="day_of_month" id="fixedBillDayOfMonth" min="1" max="31"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg" placeholder="1-31">
+                </div>
+                
+                <div id="weeklyOption" class="hidden">
+                    <label class="block text-sm font-medium text-gray-600 mb-2">每周几</label>
+                    <select name="day_of_week" id="fixedBillDayOfWeek" class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                        <option value="0">周一</option>
+                        <option value="1">周二</option>
+                        <option value="2">周三</option>
+                        <option value="3">周四</option>
+                        <option value="4">周五</option>
+                        <option value="5">周六</option>
+                        <option value="6">周日</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">分类</label>
+                    <select name="category_id" id="fixedBillCategory" class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                        <option value="">请选择分类</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">开始日期</label>
+                    <input type="date" name="start_date" id="fixedBillStartDate" required
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">结束日期（可选）</label>
+                    <input type="date" name="end_date" id="fixedBillEndDate"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-600 mb-2">备注</label>
+                    <input type="text" name="notes" id="fixedBillNotes"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-lg" placeholder="可选备注">
+                </div>
+                
+                <div class="flex space-x-3">
+                    <button type="button" onclick="closeFixedBillModal()" class="flex-1 px-4 py-3 bg-gray-200 text-gray-600 rounded-lg hover:bg-gray-300">
+                        取消
+                    </button>
+                    <button type="submit" class="flex-1 px-4 py-3 bg-purple-500 text-white rounded-lg hover:bg-purple-600">
+                        保存
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/js/common.js"></script>
+    <script>
+        // 全局变量
+        let currentPage = 1;
+        let ocrData = null;
+        let categories = { expense: [], income: [] };
+        
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', async function() {
+            // 设置默认日期
+            const today = new Date().toISOString().split('T')[0];
+            document.querySelector('input[name="date"]').value = today;
+            document.getElementById('dateFilter').value = today;
+            
+            // 检查登录状态
+            await checkAuth();
+            
+            // 加载数据
+            await loadOverview();
+            await loadCategories();
+            await loadBills();
+            await loadFixedBills();
+            
+            // 绑定事件
+            bindEvents();
+            
+            // 绑定分类表单提交事件
+            document.getElementById('addCategoryForm').addEventListener('submit', handleAddCategorySubmit);
+            
+            // 键盘事件
+            document.getElementById('categoryName').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddCategorySubmit(e);
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeAddCategoryModal();
+                }
+            });
+            
+            // 加载趋势数据
+        });
+
+        // 检查登录状态
+        async function checkAuth() {
+            try {
+                const response = await fetch('/api/check_auth');
+                const data = await response.json();
+                if (!data.authenticated) {
+                    window.location.href = '/';
+                } else {
+                    document.getElementById('username').textContent = data.user.username;
+                    window.currentUserId = data.user.id;
+                    if (data.user.theme === 'dark') {
+                        document.body.classList.add('dark');
+                        document.getElementById('themeIcon').className = 'fas fa-sun';
+                    }
+                }
+            } catch (e) {
+                window.location.href = '/';
+            }
+        }
+
+        // 加载数据概览
+        async function loadOverview() {
+            try {
+                const response = await fetch('/api/statistics/overview');
+                const data = await response.json();
+                console.log('概览API返回数据:', data);
+                if (data.success) {
+                    console.log('今日收支:', data.data.today);
+                    console.log('本月收支:', data.data.month);
+                    console.log('总收支:', data.data.total);
+                    
+                    document.getElementById('todayIncome').textContent = data.data.today.income.toFixed(2);
+                    document.getElementById('todayExpense').textContent = data.data.today.expense.toFixed(2);
+                    document.getElementById('monthIncome').textContent = data.data.month.income.toFixed(2);
+                    document.getElementById('monthExpense').textContent = data.data.month.expense.toFixed(2);
+                    document.getElementById('totalBalance').textContent = data.data.total.balance.toFixed(2);
+                    
+                    // 计算储蓄率
+                    const monthIncome = data.data.month.income;
+                    const monthExpense = data.data.month.expense;
+                    const savingRate = monthIncome > 0 ? ((monthIncome - monthExpense) / monthIncome * 100).toFixed(1) : '0.0';
+                    document.getElementById('savingRate').textContent = savingRate + '%';
+                }
+            } catch (e) {
+                console.error('加载概览失败:', e);
+            }
+        }
+        
+        // 加载趋势数据并渲染图表
+        async function loadTrendData() {
+            try {
+                const response = await fetch('/api/statistics/trend');
+                const data = await response.json();
+                if (data.success) {
+                    renderTrendChart(data.data.dates, data.data.income, data.data.expense);
+                }
+            } catch (e) {
+                console.error('加载趋势数据失败:', e);
+            }
+        }
+
+        // 加载分类
+        async function loadCategories() {
+            try {
+                const response = await fetch('/api/categories');
+                const data = await response.json();
+                if (data.success) {
+                    categories = { expense: [], income: [] };
+                    data.categories.forEach(cat => {
+                        categories[cat.type].push(cat);
+                    });
+                    updateCategorySelect();
+                }
+            } catch (e) {
+                console.error('加载分类失败:', e);
+            }
+        }
+
+
+
+
+
+
+
+        // 更新分类选择框
+        function updateCategorySelect() {
+            const type = document.querySelector('input[name="type"]:checked').value;
+            const select = document.querySelector('select[name="category_id"]');
+            const editSelect = document.getElementById('editCategory');
+            
+            select.innerHTML = '<option value="">请选择分类</option>';
+            editSelect.innerHTML = '<option value="">请选择分类</option>';
+            
+            categories[type].forEach(cat => {
+                select.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+                editSelect.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+            });
+            
+            // 添加“+ 添加自定义分类”选项
+            select.innerHTML += '<option value="add_custom">+ 添加自定义分类</option>';
+            editSelect.innerHTML += '<option value="add_custom">+ 添加自定义分类</option>';
+            
+            // 监听选择变化
+            select.onchange = function() {
+                if (this.value === 'add_custom') {
+                    showAddCategoryModal(type);
+                    this.value = '';
+                }
+            };
+            editSelect.onchange = function() {
+                if (this.value === 'add_custom') {
+                    showAddCategoryModal(type);
+                    this.value = '';
+                }
+            };
+        }
+
+        // 加载账单列表
+        async function loadBills(page = 1) {
+            currentPage = page;
+            const search = document.getElementById('searchInput').value;
+            const typeFilter = document.getElementById('filterType').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+            
+            let url = `/api/bills?page=${page}&per_page=10`;
+            if (search) url += `&search=${encodeURIComponent(search)}`;
+            if (typeFilter) url += `&type=${typeFilter}`;
+            if (dateFilter) url += `&date=${dateFilter}`;
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                if (data.success) {
+                    console.log('[加载账单列表] 接收到的数据:', data.bills);
+                    console.log('[加载账单列表] 检查分类字段:');
+                    data.bills.forEach((bill, index) => {
+                        console.log(`  记录 ${index+1}: id=${bill.id}, category_id=${bill.category_id}, category_name=${bill.category_name}, description=${bill.description}`);
+                    });
+                    renderBills(data.bills);
+                    renderPagination(data.pages, data.current_page);
+                    // 如果在批量模式下,更新按钮状态
+                    if (isBatchMode) {
+                        updateBatchButtons();
+                    }
+                }
+            } catch (e) {
+                console.error('加载账单失败:', e);
+            }
+        }
+
+        // 渲染账单列表
+        function renderBills(bills) {
+            const container = document.getElementById('billList');
+            
+            if (bills.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-inbox text-4xl mb-3"></i>
+                        <p>暂无记账记录</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const isBatchMode = document.getElementById('batchActionsBar').classList.contains('hidden') === false;
+            
+            container.innerHTML = bills.map(bill => `
+                <div class="bill-item flex items-center justify-between p-4 rounded-xl border border-gray-100 fade-in">
+                    <div class="flex items-center space-x-3">
+                        ${isBatchMode ? `
+                            <input type="checkbox" class="bill-checkbox w-4 h-4 text-indigo-500 rounded" data-id="${bill.id}" onchange="updateBatchButtons()">
+                        ` : ''}
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center ${bill.type === 'expense' ? 'bg-red-100' : 'bg-green-100'}">
+                            <i class="fas ${bill.type === 'expense' ? 'fa-minus' : 'fa-plus'} ${bill.type === 'expense' ? 'text-red-500' : 'text-green-500'}"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-gray-800">${bill.category_name || ''}</p>
+                            <p class="text-sm text-gray-500">${bill.description || '-'} · ${bill.date}</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="font-bold ${bill.type === 'expense' ? 'text-red-500' : 'text-green-500'}">
+                            ${bill.type === 'expense' ? '-' : '+'}${bill.amount.toFixed(2)}
+                        </span>
+                        ${!isBatchMode ? `
+                            <button onclick="editBill(${bill.id})" class="text-gray-400 hover:text-purple-500 p-1">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteBill(${bill.id})" class="text-gray-400 hover:text-red-500 p-1">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 渲染分页
+        function renderPagination(totalPages, currentPage) {
+            const container = document.getElementById('pagination');
+            if (totalPages <= 1) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            let html = '';
+            for (let i = 1; i <= totalPages; i++) {
+                html += `<button onclick="loadBills(${i})" class="px-3 py-1 rounded-lg ${i === currentPage ? 'bg-purple-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}">${i}</button>`;
+            }
+            container.innerHTML = html;
+        }
+
+        // 绑定事件
+        function bindEvents() {
+            // 收支类型切换
+            document.querySelectorAll('.type-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.type-btn').forEach(b => {
+                        b.classList.remove('border-red-200', 'bg-red-50', 'text-red-600', 'border-purple-200', 'bg-purple-50', 'text-purple-600');
+                        b.classList.add('border-gray-200', 'text-gray-600');
+                    });
+                    
+                    const type = this.dataset.type;
+                    this.classList.remove('border-gray-200', 'text-gray-600');
+                    if (type === 'expense') {
+                        this.classList.add('border-red-200', 'bg-red-50', 'text-red-600');
+                    } else {
+                        this.classList.add('border-green-200', 'bg-green-50', 'text-green-600');
+                    }
+                    
+                    document.querySelector(`input[name="type"][value="${type}"]`).checked = true;
+                    updateCategorySelect();
+                });
+            });
+            
+            // 初始化支出按钮样式
+            document.querySelector('.type-btn[data-type="expense"]').click();
+            
+            // 搜索
+            document.getElementById('searchInput').addEventListener('input', debounce(() => loadBills(1), 500));
+            
+            // 筛选
+            document.getElementById('filterType').addEventListener('change', () => loadBills(1));
+            
+            // 日期筛选
+            document.getElementById('dateFilter').addEventListener('change', () => loadBills(1));
+            
+            // 表单提交
+            document.getElementById('billForm').addEventListener('submit', handleBillSubmit);
+            
+            // 编辑表单提交
+            document.getElementById('editForm').addEventListener('submit', handleEditSubmit);
+            
+            // 固定收支表单提交
+            document.getElementById('fixedBillForm').addEventListener('submit', handleFixedBillSubmit);
+            
+            // 固定收支类型切换
+            document.getElementById('fixedBillType').addEventListener('change', function() {
+                updateFixedBillCategorySelect();
+            });
+            
+            // 固定收支周期切换
+            document.getElementById('fixedBillCycle').addEventListener('change', function() {
+                updateCycleOptions();
+            });
+        }
+
+        // 防抖
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // 提交账单
+        async function handleBillSubmit(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('submitBtn');
+            btn.classList.add('loading');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>保存中...';
+            
+            const formData = new FormData(e.target);
+            
+            try {
+                const response = await fetch('/api/bills', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        amount: parseFloat(formData.get('amount')),
+                        type: formData.get('type'),
+                        date: formData.get('date'),
+                        category_id: parseInt(formData.get('category_id')),
+                        description: formData.get('description')
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    e.target.reset();
+                    document.querySelector('input[name="date"]').value = new Date().toISOString().split('T')[0];
+                    document.querySelector('.type-btn[data-type="expense"]').click();
+                    await loadOverview();
+                    await loadBills();
+                    showToast('保存成功！', 'success');
+                } else {
+                    showToast(data.message || '保存失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            } finally {
+                btn.classList.remove('loading');
+                btn.innerHTML = '<i class="fas fa-check mr-2"></i>保存';
+            }
+        }
+
+        // 编辑账单
+        async function editBill(id) {
+            try {
+                const response = await fetch(`/api/bills?page=1&per_page=100`);
+                const data = await response.json();
+                const bill = data.bills.find(b => b.id === id);
+                
+                if (bill) {
+                    document.getElementById('editId').value = bill.id;
+                    document.getElementById('editType').value = bill.type;
+                    document.getElementById('editAmount').value = bill.amount;
+                    document.getElementById('editDate').value = bill.date;
+                    document.getElementById('editDescription').value = bill.description || '';
+                    
+                    // 更新分类选项
+                    const editSelect = document.getElementById('editCategory');
+                    editSelect.innerHTML = '<option value="">请选择分类</option>';
+                    categories[bill.type].forEach(cat => {
+                        const selected = cat.id === bill.category_id ? 'selected' : '';
+                        editSelect.innerHTML += `<option value="${cat.id}" ${selected}>${cat.name}</option>`;
+                    });
+                    
+                    document.getElementById('editModal').classList.remove('hidden');
+                }
+            } catch (e) {
+                showToast('加载失败', 'error');
+            }
+        }
+
+        // 处理编辑提交
+        async function handleEditSubmit(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const id = formData.get('id');
+            
+            try {
+                const response = await fetch(`/api/bills/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        amount: parseFloat(formData.get('amount')),
+                        type: formData.get('type'),
+                        date: formData.get('date'),
+                        category_id: parseInt(formData.get('category_id')),
+                        description: formData.get('description')
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    closeEditModal();
+                    await loadOverview();
+                    await loadBills(currentPage);
+                    showToast('修改成功！', 'success');
+                } else {
+                    showToast(data.message || '修改失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+
+        // 删除账单
+        async function deleteBill(id) {
+            if (!confirm('确定要删除这条记录吗？')) return;
+            
+            try {
+                const response = await fetch(`/api/bills/${id}`, { method: 'DELETE' });
+                const data = await response.json();
+                if (data.success) {
+                    await loadOverview();
+                    await loadBills(currentPage);
+                    showToast('删除成功', 'success');
+                } else {
+                    showToast(data.message || '删除失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+
+        // 关闭编辑弹窗
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        // 自定义分类管理功能
+        function showAddCategoryModal(type) {
+            document.getElementById('addCategoryModal').classList.remove('hidden');
+            document.getElementById('categoryType').value = type || 'expense';
+            document.getElementById('categoryName').value = '';
+            document.getElementById('categoryName').focus();
+        }
+        
+        function closeAddCategoryModal() {
+            document.getElementById('addCategoryModal').classList.add('hidden');
+        }
+        
+        async function handleAddCategorySubmit(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('categoryName').value.trim();
+            const type = document.getElementById('categoryType').value;
+            
+            if (!name) {
+                showToast('请输入分类名称', 'warning');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/categories', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: name,
+                        type: type
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    showToast('分类添加成功', 'success');
+                    closeAddCategoryModal();
+                    await loadCategories();
+                    updateCategorySelect();
+                } else {
+                    showToast(data.message || '添加失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        function showCategoryManageModal() {
+            document.getElementById('categoryManageModal').classList.remove('hidden');
+            filterCategoryManage('expense');
+        }
+        
+        function closeCategoryManageModal() {
+            document.getElementById('categoryManageModal').classList.add('hidden');
+        }
+        
+        function filterCategoryManage(type) {
+            const list = document.getElementById('categoryManageList');
+            const expenseBtn = document.getElementById('manageExpenseBtn');
+            const incomeBtn = document.getElementById('manageIncomeBtn');
+            
+            // 更新按钮样式
+            if (type === 'expense') {
+                expenseBtn.className = 'flex-1 px-4 py-2 bg-red-500 text-white rounded-lg';
+                incomeBtn.className = 'flex-1 px-4 py-2 bg-green-100 text-green-600 rounded-lg';
+            } else {
+                expenseBtn.className = 'flex-1 px-4 py-2 bg-red-100 text-red-600 rounded-lg';
+                incomeBtn.className = 'flex-1 px-4 py-2 bg-green-500 text-white rounded-lg';
+            }
+            
+            // 渲染分类列表
+            const typeCategories = categories[type] || [];
+            if (typeCategories.length === 0) {
+                list.innerHTML = '<div class="text-center py-8 text-gray-400">暂无分类</div>';
+                return;
+            }
+            
+            list.innerHTML = typeCategories.map(cat => `
+                <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center ${type === 'expense' ? 'bg-red-100' : 'bg-green-100'}">
+                            <i class="fas ${type === 'expense' ? 'fa-arrow-down' : 'fa-arrow-up'} ${type === 'expense' ? 'text-red-500' : 'text-green-500'}"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-gray-800">${cat.name}</p>
+                            <p class="text-sm text-gray-500">${cat.type === 'expense' ? '支出' : '收入'}分类</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        ${!cat.is_default ? `
+                            <button onclick="editCategory(${cat.id}, '${cat.name}', '${cat.type}')" class="text-gray-400 hover:text-purple-500 p-2">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteCategory(${cat.id})" class="text-gray-400 hover:text-red-500 p-2">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        ` : '<span class="text-xs text-gray-400 px-2">预设分类</span>'}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        async function editCategory(id, name, type) {
+            const newName = prompt('请输入新的分类名称：', name);
+            if (!newName || newName.trim() === '') {
+                return;
+            }
+            
+            if (newName === name) {
+                showToast('分类名称未修改', 'warning');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/categories/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: newName.trim() })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    showToast('分类修改成功', 'success');
+                    await loadCategories();
+                    updateCategorySelect();
+                    filterCategoryManage(type);
+                } else {
+                    showToast(data.message || '修改失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        async function deleteCategory(id) {
+            if (!confirm('确定要删除这个分类吗？如果该分类下有账单记录，将自动转为"其他-其他"分类。')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/categories/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    showToast('分类删除成功', 'success');
+                    await loadCategories();
+                    updateCategorySelect();
+                    filterCategoryManage(document.getElementById('manageExpenseBtn').classList.contains('bg-red-500') ? 'expense' : 'income');
+                } else {
+                    showToast(data.message || '删除失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+
+        // OCR功能
+        function showOcrModal() {
+            document.getElementById('ocrModal').classList.remove('hidden');
+            document.getElementById('ocrUploadArea').classList.remove('hidden');
+            document.getElementById('ocrLoading').classList.add('hidden');
+            document.getElementById('ocrResult').classList.add('hidden');
+        }
+
+        function closeOcrModal() {
+            document.getElementById('ocrModal').classList.add('hidden');
+        }
+
+        async function handleOcrUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            document.getElementById('ocrUploadArea').classList.add('hidden');
+            document.getElementById('ocrLoading').classList.remove('hidden');
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch('/api/ocr', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    ocrData = data.data;
+                    const count = data.count || 1;
+                    
+                    // 显示记录数量
+                    document.getElementById('ocrCount').textContent = count;
+                    
+                    // 渲染多条记录
+                    const recordsList = document.getElementById('ocrRecordsList');
+                    recordsList.innerHTML = data.data.map((record, index) => `
+                        <div class="bg-white rounded-lg p-3 border border-gray-200" id="ocrRecord_${index}">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center gap-2">
+                                    <input type="checkbox" class="ocr-checkbox w-4 h-4 text-purple-500 rounded" checked data-index="${index}">
+                                    <span class="text-xs font-medium text-purple-500">记录 ${index + 1}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs px-2 py-1 rounded-full ${record.type === 'expense' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}">
+                                        ${record.type === 'expense' ? '支出' : '收入'}
+                                    </span>
+                                    <button onclick="deleteOcrRecord(${index})" class="text-gray-400 hover:text-red-500 transition-colors">
+                                        <i class="fas fa-trash text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 text-sm">
+                                <div><span class="text-gray-500">金额：</span><span class="font-medium">${record.amount || '-'}</span></div>
+                                <div><span class="text-gray-500">日期：</span><span class="font-medium">${record.date || '-'}</span></div>
+                                <div><span class="text-gray-500">分类：</span><span class="font-medium">${record.category || '-'}</span></div>
+                                <div><span class="text-gray-500">备注：</span><span class="font-medium">${(record.remark || record.merchant || '-').substring(0, 15)}${(record.remark || record.merchant || '').length > 15 ? '...' : ''}</span></div>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('ocrLoading').classList.add('hidden');
+                    document.getElementById('ocrResult').classList.remove('hidden');
+                } else {
+                    showToast(data.message || '识别失败', 'error');
+                    closeOcrModal();
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+                closeOcrModal();
+            }
+        }
+
+        // 根据分类名称查找分类ID
+        function findCategoryId(categoryName, type) {
+            const typeCategories = categories[type] || [];
+            const category = typeCategories.find(cat => cat.name === categoryName);
+            return category ? category.id : null;
+        }
+        
+        function deleteOcrRecord(index) {
+            // 删除指定的记录
+            if (ocrData && ocrData[index]) {
+                ocrData.splice(index, 1);
+                // 重新渲染记录列表
+                const recordsList = document.getElementById('ocrRecordsList');
+                recordsList.innerHTML = ocrData.map((record, i) => `
+                    <div class="bg-white rounded-lg p-3 border border-gray-200" id="ocrRecord_${i}">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" class="ocr-checkbox w-4 h-4 text-purple-500 rounded" checked data-index="${i}">
+                                <span class="text-xs font-medium text-purple-500">记录 ${i + 1}</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs px-2 py-1 rounded-full ${record.type === 'expense' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}">
+                                    ${record.type === 'expense' ? '支出' : '收入'}
+                                </span>
+                                <button onclick="deleteOcrRecord(${i})" class="text-gray-400 hover:text-red-500 transition-colors">
+                                    <i class="fas fa-trash text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <div><span class="text-gray-500">金额：</span><span class="font-medium">${record.amount || '-'}</span></div>
+                            <div><span class="text-gray-500">日期：</span><span class="font-medium">${record.date || '-'}</span></div>
+                            <div><span class="text-gray-500">分类：</span><span class="font-medium">${record.category || '-'}</span></div>
+                            <div><span class="text-gray-500">备注：</span><span class="font-medium">${(record.remark || record.merchant || '-').substring(0, 15)}${(record.remark || record.merchant || '').length > 15 ? '...' : ''}</span></div>
+                        </div>
+                    </div>
+                `).join('');
+                
+                // 更新记录数量
+                document.getElementById('ocrCount').textContent = ocrData.length;
+            }
+        }
+        
+        async function saveSelectedOcrBills() {
+            if (!ocrData || ocrData.length === 0) return;
+            
+            // 获取所有选中的记录
+            const checkboxes = document.querySelectorAll('.ocr-checkbox:checked');
+            const selectedIndices = Array.from(checkboxes).map(cb => parseInt(cb.dataset.index));
+            
+            if (selectedIndices.length === 0) {
+                showToast('请至少选择一条记录', 'warning');
+                return;
+            }
+            
+            let successCount = 0;
+            let failCount = 0;
+            
+            for (const index of selectedIndices) {
+                const record = ocrData[index];
+                try {
+                    // 直接使用后端返回的category_id
+                    const categoryId = record.category_id;
+                    
+                    if (!categoryId) {
+                        console.error('记录缺少category_id:', record);
+                        failCount++;
+                        continue;
+                    }
+                    
+                    // 将负数金额转换为正数
+                    const amount = Math.abs(record.amount);
+                    
+                    // 使用remark作为备注，如果remark为空则使用merchant
+                    const description = record.remark || record.merchant || '';
+                    
+                    console.log(`[保存OCR记录] 完整数据:`);
+                    console.log(`  - amount: ${amount}`);
+                    console.log(`  - type: ${record.type}`);
+                    console.log(`  - date: ${record.date}`);
+                    console.log(`  - category_id: ${categoryId}`);
+                    console.log(`  - category: ${record.category}`);
+                    console.log(`  - description: ${description}`);
+                    console.log(`  - remark: ${record.remark}`);
+                    console.log(`  - merchant: ${record.merchant}`);
+                    
+                    const response = await fetch('/api/bills', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            amount: amount,
+                            type: record.type,
+                            date: record.date,
+                            category_id: categoryId,
+                            description: description
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.success) {
+                        successCount++;
+                    } else {
+                        failCount++;
+                    }
+                } catch (e) {
+                    console.error('保存失败:', e);
+                    failCount++;
+                }
+            }
+            
+            closeOcrModal();
+            await loadOverview();
+            await loadBills();
+            
+            if (failCount === 0) {
+                showToast(`成功保存 ${successCount} 条记录！`, 'success');
+            } else {
+                showToast(`保存完成：成功 ${successCount} 条，失败 ${failCount} 条`, 'info');
+            }
+        }
+
+        // 导入功能
+        function showImportModal() {
+            document.getElementById('importModal').classList.remove('hidden');
+            document.getElementById('importUploadArea').classList.remove('hidden');
+            document.getElementById('importLoading').classList.add('hidden');
+            document.getElementById('importResult').classList.add('hidden');
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+        }
+
+        async function handleImportUpload(input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            document.getElementById('importUploadArea').classList.add('hidden');
+            document.getElementById('importLoading').classList.remove('hidden');
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            
+            try {
+                const response = await fetch('/api/import', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                document.getElementById('importLoading').classList.add('hidden');
+                document.getElementById('importResult').classList.remove('hidden');
+                
+                if (data.success) {
+                    document.getElementById('importMessage').innerHTML = `<span class="text-green-600">${data.message}</span>`;
+                    await loadOverview();
+                    await loadBills();
+                } else {
+                    document.getElementById('importMessage').innerHTML = `<span class="text-red-600">${data.message}</span>`;
+                }
+            } catch (e) {
+                document.getElementById('importLoading').classList.add('hidden');
+                document.getElementById('importResult').classList.remove('hidden');
+                document.getElementById('importMessage').innerHTML = `<span class="text-red-600">网络错误</span>`;
+            }
+        }
+
+        // 导出功能
+        function showExportModal() {
+            document.getElementById('exportModal').classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+        }
+
+        async function exportBills(format) {
+            try {
+                const response = await fetch(`/api/export?format=${format}`);
+                if (format === 'csv') {
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `轻记账单_${new Date().toISOString().split('T')[0]}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                } else {
+                    const data = await response.json();
+                    const blob = new Blob([JSON.stringify(data.bills, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `轻记账单_${new Date().toISOString().split('T')[0]}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                }
+                closeExportModal();
+                showToast('导出成功', 'success');
+            } catch (e) {
+                showToast('导出失败', 'error');
+            }
+        }
+
+        // 侧边栏切换
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const mainContent = document.getElementById('mainContent');
+            
+            sidebar.classList.toggle('sidebar-collapsed');
+            if (sidebar.classList.contains('sidebar-collapsed')) {
+                mainContent.classList.add('ml-20');
+                mainContent.classList.remove('ml-64');
+            } else {
+                mainContent.classList.remove('ml-20');
+                mainContent.classList.add('ml-64');
+            }
+        }
+
+        // 主题切换
+        async function toggleTheme() {
+            const isDark = document.body.classList.toggle('dark');
+            const icon = document.getElementById('themeIcon');
+            icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+            
+            try {
+                await fetch('/api/user/profile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ theme: isDark ? 'dark' : 'light' })
+                });
+            } catch (e) {
+                // 忽略错误
+            }
+        }
+
+        // 退出登录
+        async function logout() {
+            try {
+                await fetch('/api/logout', { method: 'POST' });
+                window.location.href = '/';
+            } catch (e) {
+                window.location.href = '/';
+            }
+        }
+
+        // Toast提示
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed top-5 right-5 px-4 py-3 rounded-xl shadow-lg z-50 flex items-center gap-2 fade-in`;
+            toast.style.background = type === 'success' ? '#22c55e' : type === 'error' ? '#ef4444' : '#3b82f6';
+            toast.style.color = 'white';
+            toast.innerHTML = `
+                <i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'times-circle' : 'info-circle'}"></i>
+                <span>${message}</span>
+            `;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+        // 返回今天
+        function goToToday() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('dateFilter').value = today;
+            loadBills(1);
+        }
+
+        // ==================== 固定收支功能 ====================
+        
+        // 固定收支相关变量
+        let currentFixedType = 'expense';
+        
+        // 加载固定收支
+        async function loadFixedBills() {
+            try {
+                const response = await fetch(`/api/fixed_bills?type=${currentFixedType}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderFixedBills(data.fixed_bills);
+                }
+            } catch (e) {
+                console.error('加载固定收支失败:', e);
+            }
+        }
+        
+        // 渲染固定收支列表
+        function renderFixedBills(fixedBills) {
+            const container = document.getElementById('fixedBillList');
+            
+            if (!fixedBills || fixedBills.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-calendar-times text-3xl mb-2"></i>
+                        <p class="text-sm">暂无固定${currentFixedType === 'income' ? '收入' : '支出'}</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = fixedBills.map(fb => {
+                const typeClass = fb.type === 'income' ? 'text-green-500' : 'text-red-500';
+                const typeIcon = fb.type === 'income' ? 'fa-arrow-up' : 'fa-arrow-down';
+                const statusClass = fb.is_active ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-600';
+                const statusText = fb.is_active ? '启用' : '禁用';
+                const cycleNames = { daily: '每日', weekly: '每周', monthly: '每月', yearly: '每年' };
+                const cycleText = cycleNames[fb.cycle] || fb.cycle;
+                
+                return `
+                    <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all">
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-2">
+                                <i class="fas ${typeIcon} ${typeClass}"></i>
+                                <span class="font-medium text-gray-800">${fb.name}</span>
+                                <span class="font-bold ${typeClass}">¥${fb.amount.toFixed(2)}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button onclick="generateBillsForFixedBill(${fb.id})" class="px-2 py-1 bg-purple-100 text-purple-600 rounded text-xs hover:bg-purple-200">
+                                生成账单
+                            </button>
+                            <button onclick="toggleFixedBill(${fb.id})" class="px-2 py-1 ${statusClass} rounded text-xs">
+                                ${statusText}
+                            </button>
+                            <button onclick="editFixedBill(${fb.id})" class="px-2 py-1 bg-blue-100 text-blue-600 rounded text-xs hover:bg-blue-200">
+                                编辑
+                            </button>
+                            <button onclick="deleteFixedBill(${fb.id})" class="px-2 py-1 bg-red-100 text-red-600 rounded text-xs hover:bg-red-200">
+                                删除
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        // 切换固定收支类型
+        function switchFixedType(type) {
+            currentFixedType = type;
+            
+            const incomeBtn = document.getElementById('fixedIncomeBtn');
+            const expenseBtn = document.getElementById('fixedExpenseBtn');
+            
+            if (type === 'income') {
+                incomeBtn.classList.add('border-green-200', 'bg-green-50', 'text-green-600');
+                incomeBtn.classList.remove('border-gray-200', 'text-gray-600');
+                expenseBtn.classList.add('border-gray-200', 'text-gray-600');
+                expenseBtn.classList.remove('border-red-200', 'bg-red-50', 'text-red-600');
+            } else {
+                expenseBtn.classList.add('border-red-200', 'bg-red-50', 'text-red-600');
+                expenseBtn.classList.remove('border-gray-200', 'text-gray-600');
+                incomeBtn.classList.add('border-gray-200', 'text-gray-600');
+                incomeBtn.classList.remove('border-green-200', 'bg-green-50', 'text-green-600');
+            }
+            
+            loadFixedBills();
+        }
+        
+        // 显示固定收支弹窗
+        function showFixedBillModal() {
+            document.getElementById('fixedBillModal').classList.remove('hidden');
+            document.getElementById('fixedBillModalTitle').textContent = '添加固定收支';
+            document.getElementById('fixedBillForm').reset();
+            document.getElementById('fixedBillId').value = '';
+            document.getElementById('fixedBillType').value = currentFixedType;
+            document.getElementById('fixedBillStartDate').value = new Date().toISOString().split('T')[0];
+            updateFixedBillCategorySelect();
+            updateCycleOptions();
+        }
+        
+        // 关闭固定收支弹窗
+        function closeFixedBillModal() {
+            document.getElementById('fixedBillModal').classList.add('hidden');
+        }
+        
+        // 更新固定收支分类选择框
+        function updateFixedBillCategorySelect() {
+            const type = document.getElementById('fixedBillType').value;
+            const select = document.getElementById('fixedBillCategory');
+            
+            select.innerHTML = '<option value="">请选择分类</option>';
+            categories[type].forEach(cat => {
+                select.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+            });
+        }
+        
+        // 更新周期选项显示
+        function updateCycleOptions() {
+            const cycle = document.getElementById('fixedBillCycle').value;
+            const monthlyOption = document.getElementById('monthlyOption');
+            const weeklyOption = document.getElementById('weeklyOption');
+            
+            if (cycle === 'monthly') {
+                monthlyOption.classList.remove('hidden');
+                weeklyOption.classList.add('hidden');
+            } else if (cycle === 'weekly') {
+                monthlyOption.classList.add('hidden');
+                weeklyOption.classList.remove('hidden');
+            } else {
+                monthlyOption.classList.add('hidden');
+                weeklyOption.classList.add('hidden');
+            }
+        }
+        
+        // 处理固定收支表单提交
+        async function handleFixedBillSubmit(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const id = formData.get('id');
+            
+            const data = {
+                name: formData.get('name'),
+                amount: parseFloat(formData.get('amount')),
+                type: formData.get('type'),
+                cycle: formData.get('cycle'),
+                category_id: formData.get('category_id') || null,
+                day_of_month: formData.get('day_of_month') || null,
+                day_of_week: formData.get('day_of_week') || null,
+                start_date: formData.get('start_date'),
+                end_date: formData.get('end_date') || null,
+                notes: formData.get('notes') || ''
+            };
+            
+            try {
+                const url = id ? `/api/fixed_bills/${id}` : '/api/fixed_bills';
+                const method = id ? 'PUT' : 'POST';
+                
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    showToast(result.message, 'success');
+                    closeFixedBillModal();
+                    await loadFixedBills();
+                } else {
+                    showToast(result.message || '操作失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        // 编辑固定收支
+        async function editFixedBill(id) {
+            try {
+                const response = await fetch('/api/fixed_bills');
+                const data = await response.json();
+                
+                if (data.success) {
+                    const fixedBill = data.fixed_bills.find(fb => fb.id === id);
+                    
+                    if (fixedBill) {
+                        document.getElementById('fixedBillModal').classList.remove('hidden');
+                        document.getElementById('fixedBillModalTitle').textContent = '编辑固定收支';
+                        document.getElementById('fixedBillId').value = fixedBill.id;
+                        document.getElementById('fixedBillType').value = fixedBill.type;
+                        document.getElementById('fixedBillName').value = fixedBill.name;
+                        document.getElementById('fixedBillAmount').value = fixedBill.amount;
+                        document.getElementById('fixedBillCycle').value = fixedBill.cycle;
+                        document.getElementById('fixedBillDayOfMonth').value = fixedBill.day_of_month || '';
+                        document.getElementById('fixedBillDayOfWeek').value = fixedBill.day_of_week || '0';
+                        document.getElementById('fixedBillStartDate').value = fixedBill.start_date.split('T')[0];
+                        document.getElementById('fixedBillEndDate').value = fixedBill.end_date ? fixedBill.end_date.split('T')[0] : '';
+                        document.getElementById('fixedBillNotes').value = fixedBill.notes || '';
+                        
+                        updateFixedBillCategorySelect();
+                        document.getElementById('fixedBillCategory').value = fixedBill.category_id || '';
+                        updateCycleOptions();
+                    }
+                }
+            } catch (e) {
+                showToast('加载固定收支信息失败', 'error');
+            }
+        }
+        
+        // 删除固定收支
+        async function deleteFixedBill(id) {
+            if (!confirm('确定要删除这个固定收支吗？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/fixed_bills/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showToast('删除成功', 'success');
+                    await loadFixedBills();
+                } else {
+                    showToast(data.message || '删除失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        // 切换固定收支状态
+        async function toggleFixedBill(id) {
+            try {
+                const response = await fetch(`/api/fixed_bills/${id}/toggle`, {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showToast('状态更新成功', 'success');
+                    await loadFixedBills();
+                } else {
+                    showToast(data.message || '操作失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        // 为指定固定收支生成账单
+        async function generateBillsForFixedBill(id) {
+            if (!confirm('确定要为这个固定收支生成账单吗？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/fixed_bills/${id}/generate`, {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    await loadOverview();
+                    await loadBills();
+                } else {
+                    showToast(data.message || '操作失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        // 为所有固定收支生成账单
+        async function generateAllBills() {
+            if (!confirm('确定要为所有启用的固定收支生成账单吗？')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/fixed_bills/generate-all', {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    await loadOverview();
+                    await loadBills();
+                } else {
+                    showToast(data.message || '操作失败', 'error');
+                }
+            } catch (e) {
+                showToast('网络错误', 'error');
+            }
+        }
+        
+        // ==================== 批量管理功能 ====================
+        
+        let isBatchMode = false;
+        
+        // 切换批量管理模式
+        function toggleBatchMode() {
+            isBatchMode = !isBatchMode;
+            const batchActionsBar = document.getElementById('batchActionsBar');
+            const batchModeBtn = document.getElementById('batchModeBtn');
+            
+            if (isBatchMode) {
+                batchActionsBar.classList.remove('hidden');
+                batchModeBtn.classList.remove('bg-indigo-500');
+                batchModeBtn.classList.add('bg-indigo-600');
+            } else {
+                batchActionsBar.classList.add('hidden');
+                batchModeBtn.classList.remove('bg-indigo-600');
+                batchModeBtn.classList.add('bg-indigo-500');
+                // 清除所有选中状态
+                clearAllSelections();
+            }
+            
+            // 重新渲染账单列表以更新界面
+            loadBills(currentPage);
+        }
+        
+        // 全选/取消全选
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+            const checkboxes = document.querySelectorAll('.bill-checkbox');
+            
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = selectAllCheckbox.checked;
+            });
+            
+            updateBatchButtons();
+        }
+        
+        // 更新批量操作按钮状态
+        function updateBatchButtons() {
+            const checkboxes = document.querySelectorAll('.bill-checkbox:checked');
+            const selectedCount = checkboxes.length;
+            const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+            const batchCategoryBtn = document.getElementById('batchCategoryBtn');
+            const batchExportBtn = document.getElementById('batchExportBtn');
+            const selectedCountText = document.getElementById('selectedCount');
+            const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+            
+            // 更新已选数量显示
+            selectedCountText.textContent = `已选 ${selectedCount} 条`;
+            
+            // 更新全选复选框状态
+            const totalCheckboxes = document.querySelectorAll('.bill-checkbox');
+            selectAllCheckbox.checked = selectedCount > 0 && selectedCount === totalCheckboxes.length;
+            
+            // 根据选中数量启用/禁用按钮
+            const hasSelection = selectedCount > 0;
+            batchDeleteBtn.disabled = !hasSelection;
+            batchCategoryBtn.disabled = !hasSelection;
+            batchExportBtn.disabled = !hasSelection;
+        }
+        
+        // 获取选中的账单ID列表
+        function getSelectedBillIds() {
+            const checkboxes = document.querySelectorAll('.bill-checkbox:checked');
+            return Array.from(checkboxes).map(cb => parseInt(cb.dataset.id));
+        }
+        
+        // 清除所有选中状态
+        function clearAllSelections() {
+            const checkboxes = document.querySelectorAll('.bill-checkbox');
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            document.getElementById('selectAllCheckbox').checked = false;
+            updateBatchButtons();
+        }
+        
+        // 批量删除账单
+        async function batchDeleteBills() {
+            const selectedIds = getSelectedBillIds();
+            if (selectedIds.length === 0) {
+                showToast('请先选择要删除的记录', 'warning');
+                return;
+            }
+            
+            const message = `确定要删除选中的 ${selectedIds.length} 条记录吗？此操作不可恢复！`;
+            if (!confirm(message)) {
+                return;
+            }
+            
+            const batchDeleteBtn = document.getElementById('batchDeleteBtn');
+            batchDeleteBtn.disabled = true;
+            batchDeleteBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>删除中...';
+            
+            try {
+                let successCount = 0;
+                let failCount = 0;
+                
+                for (const id of selectedIds) {
+                    try {
+                        const response = await fetch(`/api/bills/${id}`, { method: 'DELETE' });
+                        const data = await response.json();
+                        if (data.success) {
+                            successCount++;
+                        } else {
+                            failCount++;
+                        }
+                    } catch (e) {
+                        failCount++;
+                    }
+                }
+                
+                // 关闭批量管理模式
+                toggleBatchMode();
+                
+                // 刷新页面数据
+                await loadOverview();
+                await loadBills(currentPage);
+                
+                if (failCount === 0) {
+                    showToast(`成功删除 ${successCount} 条记录`, 'success');
+                } else {
+                    showToast(`删除完成：成功 ${successCount} 条，失败 ${failCount} 条`, 'info');
+                }
+            } catch (e) {
+                showToast('批量删除失败', 'error');
+            } finally {
+                batchDeleteBtn.disabled = false;
+                batchDeleteBtn.innerHTML = '<i class="fas fa-trash mr-1"></i>删除';
+            }
+        }
+        
+        // 显示批量修改分类弹窗
+        function showBatchCategoryModal() {
+            const selectedIds = getSelectedBillIds();
+            if (selectedIds.length === 0) {
+                showToast('请先选择要修改的记录', 'warning');
+                return;
+            }
+            
+            // 显示分类选择弹窗
+            const categorySelect = document.getElementById('batchCategorySelect');
+            categorySelect.innerHTML = '<option value="">请选择新分类</option>';
+            
+            // 添加支出分类
+            categorySelect.innerHTML += '<optgroup label="支出分类">';
+            categories['expense'].forEach(cat => {
+                categorySelect.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+            });
+            categorySelect.innerHTML += '</optgroup>';
+            
+            // 添加收入分类
+            categorySelect.innerHTML += '<optgroup label="收入分类">';
+            categories['income'].forEach(cat => {
+                categorySelect.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+            });
+            categorySelect.innerHTML += '</optgroup>';
+            
+            document.getElementById('batchCategoryModal').classList.remove('hidden');
+        }
+        
+        // 关闭批量修改分类弹窗
+        function closeBatchCategoryModal() {
+            document.getElementById('batchCategoryModal').classList.add('hidden');
+            document.getElementById('batchCategorySelect').value = '';
+        }
+        
+        // 确认批量修改分类
+        async function confirmBatchCategoryChange() {
+            const selectedIds = getSelectedBillIds();
+            const newCategoryId = document.getElementById('batchCategorySelect').value;
+            
+            if (selectedIds.length === 0) {
+                showToast('请先选择要修改的记录', 'warning');
+                return;
+            }
+            
+            if (!newCategoryId) {
+                showToast('请选择新分类', 'warning');
+                return;
+            }
+            
+            const message = `确定要将选中的 ${selectedIds.length} 条记录的分类修改为所选分类吗？`;
+            if (!confirm(message)) {
+                return;
+            }
+            
+            const confirmBtn = document.getElementById('confirmBatchCategoryBtn');
+            confirmBtn.classList.add('loading');
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>修改中...';
+            
+            try {
+                let successCount = 0;
+                let failCount = 0;
+                
+                for (const id of selectedIds) {
+                    try {
+                        const response = await fetch(`/api/bills/${id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                category_id: parseInt(newCategoryId)
+                            })
+                        });
+                        const data = await response.json();
+                        if (data.success) {
+                            successCount++;
+                        } else {
+                            failCount++;
+                        }
+                    } catch (e) {
+                        failCount++;
+                    }
+                }
+                
+                // 关闭弹窗和批量模式
+                closeBatchCategoryModal();
+                toggleBatchMode();
+                
+                // 刷新页面数据
+                await loadBills(currentPage);
+                
+                if (failCount === 0) {
+                    showToast(`成功修改 ${successCount} 条记录的分类`, 'success');
+                } else {
+                    showToast(`修改完成：成功 ${successCount} 条，失败 ${failCount} 条`, 'info');
+                }
+            } catch (e) {
+                showToast('批量修改分类失败', 'error');
+            } finally {
+                confirmBtn.classList.remove('loading');
+                confirmBtn.innerHTML = '确认修改';
+                confirmBtn.disabled = false;
+            }
+        }
+        
+        // 批量导出账单
+        function batchExportBills() {
+            const selectedIds = getSelectedBillIds();
+            if (selectedIds.length === 0) {
+                showToast('请先选择要导出的记录', 'warning');
+                return;
+            }
+            
+            // 显示导出格式选择弹窗
+            document.getElementById('batchExportModal').classList.remove('hidden');
+        }
+        
+        // 关闭批量导出弹窗
+        function closeBatchExportModal() {
+            document.getElementById('batchExportModal').classList.add('hidden');
+        }
+        
+        // 确认批量导出
+        async function confirmBatchExport(format) {
+            const selectedIds = getSelectedBillIds();
+            if (selectedIds.length === 0) {
+                showToast('请先选择要导出的记录', 'warning');
+                return;
+            }
+            
+            const batchExportBtn = document.getElementById('batchExportBtn');
+            batchExportBtn.disabled = true;
+            batchExportBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>导出中...';
+            
+            try {
+                // 获取选中的账单详情
+                const response = await fetch('/api/bills?page=1&per_page=100');
+                const data = await response.json();
+                
+                // 筛选出选中的账单
+                const selectedBills = data.bills.filter(bill => selectedIds.includes(bill.id));
+                
+                if (selectedBills.length === 0) {
+                    showToast('未找到选中的记录', 'error');
+                    return;
+                }
+                
+                if (format === 'csv') {
+                    // 导出为CSV
+                    const csvContent = generateCSVContent(selectedBills);
+                    downloadFile(csvContent, `轻记批量导出_${new Date().toISOString().split('T')[0]}.csv`, 'text/csv');
+                } else {
+                    // 导出为JSON
+                    const jsonContent = JSON.stringify(selectedBills, null, 2);
+                    downloadFile(jsonContent, `轻记批量导出_${new Date().toISOString().split('T')[0]}.json`, 'application/json');
+                }
+                
+                closeBatchExportModal();
+                showToast(`成功导出 ${selectedBills.length} 条记录`, 'success');
+            } catch (e) {
+                showToast('批量导出失败', 'error');
+            } finally {
+                batchExportBtn.disabled = false;
+                batchExportBtn.innerHTML = '<i class="fas fa-download mr-1"></i>导出';
+            }
+        }
+        
+        // 生成CSV内容
+        function generateCSVContent(bills) {
+            const headers = ['日期', '类型', '分类', '金额', '备注'];
+            const rows = bills.map(bill => [
+                bill.date,
+                bill.type === 'expense' ? '支出' : '收入',
+                bill.category_name || '',
+                bill.amount.toFixed(2),
+                bill.description || ''
+            ]);
+            
+            const csvContent = [headers, ...rows]
+                .map(row => row.map(cell => `"${cell}"`).join(','))
+                .join('\n');
+            
+            return '\uFEFF' + csvContent; // 添加BOM以支持Excel中文
+        }
+        
+        // 下载文件
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+        
+        // 加载AI助手内容
+        function loadAiAssistant() {
+            // 更新侧边栏激活状态
+            const navItems = document.querySelectorAll('#sidebarNav a');
+            navItems.forEach(item => {
+                // 移除所有高亮样式
+                item.classList.remove('bg-purple-50', 'text-purple-600');
+                item.classList.add('text-gray-600', 'hover:bg-gray-50');
+            });
+            
+            // 找到AI助手菜单项并添加激活状态
+            for (let item of navItems) {
+                if (item.innerHTML.includes('AI助手')) {
+                    // 添加高亮样式
+                    item.classList.remove('text-gray-600', 'hover:bg-gray-50');
+                    item.classList.add('bg-purple-50', 'text-purple-600');
+                    break;
+                }
+            }
+            
+            // 更新页面标题
+            document.title = 'AI 财务助手 - 轻记';
+            
+            // 更新主内容区 - 微信风格对话界面
+            const mainContent = document.getElementById('mainContent');
+            mainContent.innerHTML = `
+                <style>
+                    .wechat-chat-container {
+                        display: flex;
+                        flex-direction: column;
+                        height: calc(100vh - 6rem);
+                        background: #f5f5f5;
+                    }
+                    .wechat-header {
+                        background: white;
+                        height: 60px;
+                        padding: 0 1.5rem;
+                        border-bottom: 1px solid #e5e5eb;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        flex-shrink: 0;
+                    }
+                    .wechat-header h1 {
+                        margin: 0;
+                        font-size: 1.25rem;
+                        font-weight: 600;
+                        color: #1a1a1a;
+                    }
+                    .wechat-header-actions {
+                        display: flex;
+                        align-items: center;
+                        gap: 1rem;
+                    }
+                    .wechat-status {
+                        display: flex;
+                        align-items: center;
+                        gap: 0.5rem;
+                    }
+                    .wechat-status-dot {
+                        width: 8px;
+                        height: 8px;
+                        background: #10b981;
+                        border-radius: 50%;
+                    }
+                    .wechat-status-text {
+                        font-size: 0.75rem;
+                        color: #10b981;
+                    }
+                    .wechat-clear-btn {
+                        background: none;
+                        border: none;
+                        color: #6b7280;
+                        cursor: pointer;
+                        padding: 0.5rem;
+                        border-radius: 0.375rem;
+                        transition: all 0.2s;
+                        display: flex;
+                        align-items: center;
+                        gap: 0.25rem;
+                        font-size: 0.875rem;
+                    }
+                    .wechat-clear-btn:hover {
+                        background: #f3f4f6;
+                        color: #ef4444;
+                    }
+                    .wechat-messages {
+                        flex: 1;
+                        overflow-y: auto;
+                        padding: 1rem;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 1rem;
+                        min-height: 0;
+                    }
+                    .wechat-time-divider {
+                        text-align: center;
+                        font-size: 0.75rem;
+                        color: #999;
+                        margin: 0.5rem 0;
+                    }
+                    .wechat-message {
+                        display: flex;
+                        align-items: flex-start;
+                        gap: 0.75rem;
+                        max-width: 70%;
+                    }
+                    .wechat-message.user {
+                        align-self: flex-end;
+                        flex-direction: row-reverse;
+                    }
+                    .wechat-message.ai {
+                        align-self: flex-start;
+                    }
+                    .wechat-avatar {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 50%;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-size: 1rem;
+                        flex-shrink: 0;
+                    }
+                    .wechat-avatar.user {
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        color: white;
+                    }
+                    .wechat-avatar.ai {
+                        background: #f3f4f6;
+                        color: #6b7280;
+                    }
+                    .wechat-bubble {
+                        padding: 0.75rem 1rem;
+                        border-radius: 12px;
+                        max-width: 100%;
+                        word-wrap: break-word;
+                    }
+                    .wechat-bubble.user {
+                        background: #7e57c2;
+                        color: white;
+                        border-radius: 12px 12px 4px 12px;
+                    }
+                    .wechat-bubble.ai {
+                        background: #f3f4f6;
+                        color: #1a1a1a;
+                        border-radius: 12px 12px 12px 12px;
+                    }
+                    .wechat-input-area {
+                        background: white;
+                        height: 80px;
+                        padding: 1rem;
+                        border-top: 1px solid #e5e5eb;
+                        display: flex;
+                        gap: 0.75rem;
+                        flex-shrink: 0;
+                    }
+                    .wechat-input-box {
+                        flex: 1;
+                        display: flex;
+                        gap: 0.5rem;
+                    }
+                    .wechat-input {
+                        flex: 1;
+                        border: 1px solid #e5e5eb;
+                        border-radius: 20px;
+                        padding: 0.75rem 1rem;
+                        font-size: 0.875rem;
+                        outline: none;
+                        transition: border-color 0.2s;
+                        resize: none;
+                        overflow-y: auto;
+                    }
+                    .wechat-input:focus {
+                        border-color: #7e57c2;
+                    }
+                    .wechat-btn {
+                        width: 40px;
+                        height: 40px;
+                        border: none;
+                        border-radius: 50%;
+                        cursor: pointer;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        transition: all 0.2s;
+                    }
+                    .wechat-btn:hover {
+                        transform: scale(1.05);
+                    }
+                    .wechat-voice-btn {
+                        background: #f3f4f6;
+                        color: #6b7280;
+                    }
+                    .wechat-voice-btn.recording {
+                        animation: pulse 1.5s infinite;
+                        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+                        color: white;
+                    }
+                    .wechat-send-btn {
+                        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                        color: white;
+                    }
+                    .wechat-typing {
+                        display: flex;
+                        align-items: center;
+                        gap: 0.25rem;
+                        padding: 0.5rem 1rem;
+                        background: #f3f4f6;
+                        border-radius: 12px;
+                        font-size: 0.75rem;
+                        color: #6b7280;
+                    }
+                    .wechat-typing-dot {
+                        width: 6px;
+                        height: 6px;
+                        background: #9ca3af;
+                        border-radius: 50%;
+                        animation: typing 1.4s infinite;
+                    }
+                    .wechat-typing-dot:nth-child(2) {
+                        animation-delay: 0.2s;
+                    }
+                    .wechat-typing-dot:nth-child(3) {
+                        animation-delay: 0.4s;
+                    }
+                    @keyframes typing {
+                        0%, 60%, 100% { transform: translateY(0); }
+                        30% { transform: translateY(-4px); }
+                    }
+                    @keyframes pulse {
+                        0% { box-shadow: 0 0 0 0 rgba(245, 87, 108, 0.7); }
+                        70% { box-shadow: 0 0 0 10px rgba(245, 87, 108, 0); }
+                        100% { box-shadow: 0 0 0 0 rgba(245, 87, 108, 0); }
+                    }
+                    .wechat-quick-actions {
+                        display: flex;
+                        flex-wrap: wrap;
+                        gap: 0.5rem;
+                        margin-top: 0.5rem;
+                    }
+                    .wechat-quick-btn {
+                        padding: 0.5rem 1rem;
+                        background: white;
+                        border: 1px solid #e5e5eb;
+                        border-radius: 20px;
+                        font-size: 0.875rem;
+                        color: #6b7280;
+                        cursor: pointer;
+                        transition: all 0.2s;
+                    }
+                    .wechat-quick-btn:hover {
+                        background: #f9fafb;
+                        border-color: #7e57c2;
+                        color: #7e57c2;
+                    }
+                </style>
+                
+                <div class="wechat-chat-container">
+                    <!-- 顶部标题栏 -->
+                    <div class="wechat-header">
+                        <h1>AI 财务助手</h1>
+                        <div class="wechat-header-actions">
+                            <button class="wechat-clear-btn" onclick="clearConversationHistory()" title="清空对话记录">
+                                <i class="fas fa-trash-alt"></i>
+                                <span>清空</span>
+                            </button>
+                            <div class="wechat-status">
+                                <div class="wechat-status-dot"></div>
+                                <span class="wechat-status-text">在线</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 中间对话区 -->
+                    <div class="wechat-messages" id="chatContainer">
+                        <!-- AI欢迎消息 -->
+                        <div class="wechat-message ai">
+                            <div class="wechat-avatar ai">
+                                <i class="fas fa-robot"></i>
+                            </div>
+                            <div class="wechat-bubble ai">
+                                你好！我是你的AI财务助手，可以帮你记账、分析支出、管理预算。有什么我可以帮你的吗？😊
+                                <div class="wechat-quick-actions">
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('帮我看看本月的收支情况')">本月收支分析</button>
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('帮我记一笔今天的餐饮支出')">添加支出</button>
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('查看预算执行情况')">查看预算</button>
+                                    <button class="wechat-quick-btn" onclick="sendQuickAction('导出本月账单')">导出账单</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 底部输入栏 -->
+                    <div class="wechat-input-area">
+                        <div class="wechat-input-box">
+                            <textarea 
+                                class="wechat-input" 
+                                id="userInput" 
+                                placeholder="输入你的财务问题或指令…" 
+                                rows="1"
+                                onkeydown="handleKeyDown(event)"
+                                oninput="adjustTextareaHeight(this)"
+                                onpaste="setTimeout(() => adjustTextareaHeight(this), 0)"
+                            ></textarea>
+                            <button class="wechat-btn wechat-voice-btn" onclick="startVoiceInput()">
+                                <i class="fas fa-microphone"></i>
+                            </button>
+                            <button class="wechat-btn wechat-send-btn" onclick="sendMessage()">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // 初始化AI助手功能
+            initializeAiAssistant();
+        }
+        
+        // 获取用户专属的localStorage key
+        function getUserHistoryKey() {
+            return `aiAssistantHistory_${window.currentUserId || 'guest'}`;
+        }
+        
+        // 初始化AI助手功能
+        function initializeAiAssistant() {
+            // 存储对话历史
+            if (!window.conversationHistory) {
+                window.conversationHistory = [];
+            }
+            
+            // 连接状态
+            window.isConnected = true;
+            
+            // 从localStorage加载历史记录（基于用户ID）
+            const savedHistory = localStorage.getItem(getUserHistoryKey());
+            if (savedHistory) {
+                window.conversationHistory = JSON.parse(savedHistory);
+                // 渲染历史记录
+                renderConversationHistory();
+            }
+            
+            // 更新连接状态
+            updateConnectionStatus();
+            
+            // 初始化输入框高度
+            const input = document.getElementById('userInput');
+            if (input) {
+                adjustTextareaHeight(input);
+            }
+        }
+        
+        // 渲染对话历史记录
+        function renderConversationHistory() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer || !window.conversationHistory || window.conversationHistory.length === 0) {
+                return;
+            }
+            
+            // 清空现有内容（保留欢迎消息）
+            const welcomeMessage = chatContainer.querySelector('.wechat-message.ai');
+            chatContainer.innerHTML = '';
+            
+            if (welcomeMessage) {
+                chatContainer.appendChild(welcomeMessage);
+            }
+            
+            // 渲染历史消息
+            window.conversationHistory.forEach((msg, index) => {
+                // 添加时间分隔线
+                if (index === 0 || shouldAddTimeDivider(msg.timestamp, window.conversationHistory[index - 1].timestamp)) {
+                    addTimeDividerForHistory(msg.timestamp);
+                }
+                
+                // 添加消息
+                addMessageToUI(msg.sender, msg.message, false); // false表示不保存到历史记录
+            });
+            
+            // 滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // 判断是否需要添加时间分隔线
+        function shouldAddTimeDivider(currentTimestamp, previousTimestamp) {
+            const currentTime = new Date(currentTimestamp);
+            const previousTime = new Date(previousTimestamp);
+            const hoursDiff = Math.abs(currentTime - previousTime) / (1000 * 60 * 60);
+            return hoursDiff >= 1;
+        }
+        
+        // 为历史记录添加时间分隔线
+        function addTimeDividerForHistory(timestamp) {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const date = new Date(timestamp);
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            
+            let timeText = '';
+            if (date >= today) {
+                timeText = '今天';
+            } else if (date >= yesterday) {
+                timeText = '昨天';
+            } else {
+                timeText = `${date.getMonth() + 1}月${date.getDate()}日`;
+            }
+            
+            // 添加具体时间（精确到分钟）
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            timeText += ` ${hours}:${minutes}`;
+            
+            const divider = document.createElement('div');
+            divider.className = 'wechat-time-divider';
+            divider.dataset.time = timestamp;
+            divider.textContent = timeText;
+            chatContainer.appendChild(divider);
+        }
+        
+        // 清空对话历史
+        function clearConversationHistory() {
+            if (confirm('确定要清空所有对话记录吗？此操作不可恢复。')) {
+                // 清空内存中的历史记录
+                window.conversationHistory = [];
+                // 清空localStorage
+                localStorage.removeItem('aiAssistantHistory');
+                // 清空界面上的消息（保留欢迎消息）
+                const chatContainer = document.getElementById('chatContainer');
+                if (chatContainer) {
+                    // 保留欢迎消息
+                    const welcomeMessage = chatContainer.querySelector('.wechat-message.ai');
+                    chatContainer.innerHTML = '';
+                    if (welcomeMessage) {
+                        chatContainer.appendChild(welcomeMessage);
+                    }
+                }
+                // 显示清空成功提示
+                showVoiceStatus('对话记录已清空', 'success');
+            }
+        }
+        
+        // 更新连接状态显示
+        function updateConnectionStatus() {
+            const statusElement = document.querySelector('.wechat-status-text');
+            const statusDot = document.querySelector('.wechat-status-dot');
+            if (statusElement && statusDot) {
+                statusElement.textContent = window.isConnected ? '在线' : '离线';
+                if (window.isConnected) {
+                    statusDot.style.background = '#10b981';
+                    statusElement.style.color = '#10b981';
+                } else {
+                    statusDot.style.background = '#ef4444';
+                    statusElement.style.color = '#ef4444';
+                }
+            }
+        }
+        
+        // 发送快捷操作
+        function sendQuickAction(message) {
+            if (document.getElementById('userInput')) {
+                document.getElementById('userInput').value = message;
+                sendMessage();
+            }
+        }
+        
+        // 自动调整textarea高度
+        function adjustTextareaHeight(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px'; // 最大高度150px
+        }
+        
+        // 发送消息
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            if (!input) return;
+            
+            const message = input.value.trim();
+            if (!message) return;
+            
+            // 添加用户消息到界面
+            addMessageToUI('user', message);
+            input.value = '';
+            
+            // 显示打字指示器
+            showTypingIndicator();
+            
+            // 调用AI助手API
+            callAIAssistant(message);
+        }
+        
+        // 添加消息到UI
+        function addMessageToUI(sender, message, saveToHistory = true) {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            // 添加时间分隔线
+            if (saveToHistory) {
+                addTimeDivider();
+            }
+            
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `wechat-message ${sender}`;
+            
+            // 创建头像
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = `wechat-avatar ${sender}`;
+            if (sender === 'user') {
+                avatarDiv.innerHTML = '<i class="fas fa-user"></i>';
+            } else {
+                avatarDiv.innerHTML = '<i class="fas fa-robot"></i>';
+            }
+            
+            // 创建消息气泡
+            const bubbleDiv = document.createElement('div');
+            bubbleDiv.className = `wechat-bubble ${sender}`;
+            
+            // 处理Markdown格式
+            const formattedMessage = formatMarkdown(message);
+            bubbleDiv.innerHTML = formattedMessage;
+            
+            // 组装消息
+            messageDiv.appendChild(avatarDiv);
+            messageDiv.appendChild(bubbleDiv);
+            chatContainer.appendChild(messageDiv);
+            
+            // 滚动到底部
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // 保存到历史记录
+            if (saveToHistory && window.conversationHistory) {
+                window.conversationHistory.push({
+                    sender: sender,
+                    message: message,
+                    timestamp: new Date().toISOString()
+                });
+                localStorage.setItem(getUserHistoryKey(), JSON.stringify(window.conversationHistory));
+            }
+        }
+        
+        // 添加时间分隔线
+        function addTimeDivider() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const lastMessage = chatContainer.lastElementChild;
+            const now = new Date();
+            
+            // 检查是否需要添加时间分隔线
+            let shouldAddDivider = true;
+            if (lastMessage && lastMessage.classList.contains('wechat-time-divider')) {
+                const lastTime = new Date(lastMessage.dataset.time);
+                const hoursDiff = Math.abs(now - lastTime) / (1000 * 60 * 60);
+                if (hoursDiff < 1) {
+                    shouldAddDivider = false;
+                }
+            }
+            
+            if (shouldAddDivider) {
+                const divider = document.createElement('div');
+                divider.className = 'wechat-time-divider';
+                divider.dataset.time = now.toISOString();
+                
+                // 格式化时间为HH:mm
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                divider.textContent = `${hours}:${minutes}`;
+                
+                chatContainer.appendChild(divider);
+            }
+        }
+        
+        // 格式化Markdown
+        function formatMarkdown(text) {
+            // 简单的Markdown渲染
+            return text
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/`(.*?)`/g, '<code>$1</code>')
+                .replace(/^\s*-\s+(.*?)$/gm, '<li>$1</li>')
+                .replace(/<li>(.*?)<\/li>/g, '<ul>$1</ul>')
+                .replace(/\n/g, '<br>');
+        }
+        
+        // 显示打字指示器
+        function showTypingIndicator() {
+            const chatContainer = document.getElementById('chatContainer');
+            if (!chatContainer) return;
+            
+            const typingDiv = document.createElement('div');
+            typingDiv.className = 'wechat-message ai';
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
+                <div class="wechat-avatar ai">
+                    <i class="fas fa-robot"></i>
+                </div>
+                <div class="wechat-bubble ai">
+                    <div class="wechat-typing">
+                        <div class="wechat-typing-dot"></div>
+                        <div class="wechat-typing-dot"></div>
+                        <div class="wechat-typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(typingDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // 隐藏打字指示器
+        function hideTypingIndicator() {
+            const typingIndicator = document.getElementById('typingIndicator');
+            if (typingIndicator) {
+                typingIndicator.remove();
+            }
+        }
+        
+        // 处理回车键
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            } else if (event.key === 'Enter' && event.shiftKey) {
+                // Shift+Enter 换行，不做任何处理
+            }
+        }
+        
+        // 语音输入功能
+        function startVoiceInput() {
+            // 检查浏览器是否支持语音识别
+            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                alert('您的浏览器不支持语音输入功能，请使用Chrome浏览器。');
+                return;
+            }
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new SpeechRecognition();
+            
+            // 设置语音识别参数
+            recognition.lang = 'zh-CN';
+            recognition.continuous = false;
+            recognition.interimResults = true; // 启用实时结果
+            
+            recognition.onstart = function() {
+                const voiceBtn = document.querySelector('.wechat-voice-btn');
+                if (voiceBtn) {
+                    voiceBtn.style.background = 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)';
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
+                    // 添加波浪动画
+                    voiceBtn.classList.add('recording');
+                }
+            };
+            
+            let interimTranscript = '';
+            recognition.onresult = function(event) {
+                let finalTranscript = '';
+                interimTranscript = '';
+                
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    const transcript = event.results[i][0].transcript;
+                    if (event.results[i].isFinal) {
+                        finalTranscript += transcript;
+                    } else {
+                        interimTranscript += transcript;
+                    }
+                }
+                
+                const input = document.getElementById('userInput');
+                if (input) {
+                    if (finalTranscript) {
+                        input.value += finalTranscript;
+                    }
+                }
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('语音识别错误:', event.error);
+                
+                let errorMessage = '语音识别失败';
+                switch(event.error) {
+                    case 'no-speech':
+                        errorMessage = '未检测到语音，请确认麦克风是否开启';
+                        break;
+                    case 'audio-capture':
+                        errorMessage = '无法访问麦克风，请检查权限设置';
+                        break;
+                    case 'not-allowed':
+                        errorMessage = '麦克风访问被拒绝，请允许访问后重试';
+                        break;
+                    case 'service-not-allowed':
+                        errorMessage = '语音服务不可用，请稍后重试';
+                        break;
+                    default:
+                        errorMessage = '语音识别失败，请重试';
+                }
+                
+                alert(errorMessage);
+            };
+            
+            recognition.onend = function() {
+                const voiceBtn = document.querySelector('.wechat-voice-btn');
+                if (voiceBtn) {
+                    voiceBtn.style.background = '#f3f4f6';
+                    voiceBtn.innerHTML = '<i class="fas fa-microphone"></i>';
+                    voiceBtn.classList.remove('recording');
+                }
+            };
+            
+            // 开始语音识别
+            try {
+                recognition.start();
+            } catch (error) {
+                console.error('启动语音识别失败:', error);
+                alert('启动语音识别失败，请刷新页面后重试');
+            }
+        }
+        
+        // 调用AI助手API
+        async function callAIAssistant(message) {
+            try {
+                const response = await fetch('/api/ai-assistant', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        conversation_history: window.conversationHistory || []
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                hideTypingIndicator();
+                
+                if (data.success) {
+                    // 添加AI回复到界面
+                    addMessageToUI('ai', data.response);
+                    
+                    // 检查是否有特殊指令
+                    if (data.commands && data.commands.length > 0) {
+                        data.commands.forEach(command => {
+                            executeCommand(command);
+                        });
+                    }
+                } else {
+                    addMessageToUI('ai', '❌ 很抱歉，AI助手暂时无法处理您的请求，请稍后重试。');
+                }
+            } catch (error) {
+                console.error('AI助手调用失败:', error);
+                hideTypingIndicator();
+                addMessageToUI('ai', '❌ 网络开小差了，请检查连接后重试。');
+            }
+        }
+        
+        // 执行命令
+        function executeCommand(command) {
+            console.log('执行命令:', command);
+            
+            switch(command.action) {
+                case 'add_record':
+                    // 添加收支记录
+                    handleAddRecord(command.params);
+                    break;
+                case 'query_analysis':
+                    // 数据查询分析
+                    handleQueryAnalysis(command.params);
+                    break;
+                case 'query_budget':
+                    // 预算执行查询
+                    handleQueryBudget(command.params);
+                    break;
+                case 'export_data':
+                    // 导出账单
+                    handleExportData(command.params);
+                    break;
+                case 'navigate':
+                    // 页面跳转
+                    handleNavigate(command.target);
+                    break;
+                case 'add_fixed':
+                    // 添加固定收支
+                    handleAddFixed(command.params);
+                    break;
+                case 'ocr_import':
+                    // OCR识别记账
+                    handleOcrImport(command.params);
+                    break;
+                default:
+                    console.log('未知命令:', command);
+            }
+        }
+        
+        // 处理添加收支记录
+        async function handleAddRecord(params) {
+            try {
+                const response = await fetch('/api/bills', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: params.type,
+                        amount: params.amount,
+                        date: params.date,
+                        category_id: params.category_id || params.category,
+                        description: params.description || '',
+                        notes: params.remark || params.notes || '',
+                        payment_method: params.payment_method || '现金'
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    addMessageToUI('ai', '✅ 记录添加成功！');
+                } else {
+                    addMessageToUI('ai', '❌ 添加失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('添加记录失败:', error);
+                addMessageToUI('ai', '❌ 添加记录失败，请重试。');
+            }
+        }
+        
+        // 处理数据查询分析
+        async function handleQueryAnalysis(params) {
+            try {
+                const response = await fetch('/api/statistics/overview');
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    let analysisText = '📊 本月财务数据：\n';
+                    
+                    // 添加数据检查，防止undefined错误
+                    if (data.data.income !== undefined && data.data.income !== null) {
+                        analysisText += `• 总收入：¥${data.data.income.toFixed(2)}\n`;
+                    } else {
+                        analysisText += `• 总收入：¥0.00\n`;
+                    }
+                    
+                    if (data.data.expense !== undefined && data.data.expense !== null) {
+                        analysisText += `• 总支出：¥${data.data.expense.toFixed(2)}\n`;
+                    } else {
+                        analysisText += `• 总支出：¥0.00\n`;
+                    }
+                    
+                    if (data.data.balance !== undefined && data.data.balance !== null) {
+                        analysisText += `• 结余：¥${data.data.balance.toFixed(2)}\n`;
+                    } else {
+                        analysisText += `• 结余：¥0.00\n`;
+                    }
+                    
+                    analysisText += `• 记录数：${data.data.count || 0}笔\n`;
+                    
+                    addMessageToUI('ai', analysisText);
+                } else {
+                    addMessageToUI('ai', '❌ 查询失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('查询分析失败:', error);
+                addMessageToUI('ai', '❌ 查询失败，请重试。');
+            }
+        }
+        
+        // 处理预算执行查询
+        async function handleQueryBudget(params) {
+            try {
+                const response = await fetch('/api/budget');
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    let budgetText = '💰 预算执行情况：\n';
+                    
+                    // 添加数据检查，防止undefined错误
+                    if (data.data.total_budget !== undefined && data.data.total_budget !== null) {
+                        budgetText += `• 总预算：¥${data.data.total_budget.toFixed(2)}\n`;
+                    } else {
+                        budgetText += `• 总预算：¥0.00\n`;
+                    }
+                    
+                    if (data.data.used_budget !== undefined && data.data.used_budget !== null) {
+                        budgetText += `• 已使用：¥${data.data.used_budget.toFixed(2)}\n`;
+                    } else {
+                        budgetText += `• 已使用：¥0.00\n`;
+                    }
+                    
+                    if (data.data.remaining_budget !== undefined && data.data.remaining_budget !== null) {
+                        budgetText += `• 剩余：¥${data.data.remaining_budget.toFixed(2)}\n`;
+                    } else {
+                        budgetText += `• 剩余：¥0.00\n`;
+                    }
+                    
+                    if (data.data.usage_rate !== undefined && data.data.usage_rate !== null) {
+                        budgetText += `• 使用率：${data.data.usage_rate.toFixed(1)}%\n`;
+                    } else {
+                        budgetText += `• 使用率：0.0%\n`;
+                    }
+                    
+                    addMessageToUI('ai', budgetText);
+                } else {
+                    addMessageToUI('ai', '❌ 查询失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('查询预算失败:', error);
+                addMessageToUI('ai', '❌ 查询失败，请重试。');
+            }
+        }
+        
+        // 处理导出账单
+        async function handleExportData(params) {
+            try {
+                const format = params.type === 'bill' ? 'csv' : 'excel';
+                const response = await fetch(`/api/export?format=${format}`);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `账单_${params.month}.${format}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                    
+                    addMessageToUI('ai', '✅ 账单导出成功！');
+                } else {
+                    addMessageToUI('ai', '❌ 导出失败，请重试。');
+                }
+            } catch (error) {
+                console.error('导出失败:', error);
+                addMessageToUI('ai', '❌ 导出失败，请重试。');
+            }
+        }
+        
+        // 处理页面跳转
+        function handleNavigate(target) {
+            const targetMap = {
+                '记账首页': '/api/main',
+                '财务分析': '/api/analysis',
+                '预算管理': '/api/budget',
+                '固定收支': '/api/main'  // 固定收支在首页
+            };
+            
+            const url = targetMap[target];
+            if (url) {
+                window.location.href = url;
+            } else {
+                addMessageToUI('ai', '❌ 未知的目标页面：' + target);
+            }
+        }
+        
+        // 处理添加固定收支
+        async function handleAddFixed(params) {
+            try {
+                const response = await fetch('/api/fixed_bills', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        type: params.type,
+                        amount: params.amount,
+                        category: params.category,
+                        cycle: params.cycle
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    addMessageToUI('ai', '✅ 固定收支添加成功！');
+                } else {
+                    addMessageToUI('ai', '❌ 添加失败：' + (data.message || '未知错误'));
+                }
+            } catch (error) {
+                console.error('添加固定收支失败:', error);
+                addMessageToUI('ai', '❌ 添加固定收支失败，请重试。');
+            }
+        }
+        
+        // 处理OCR识别记账
+        function handleOcrImport(params) {
+            // 触发文件上传对话框
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    try {
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        
+                        const response = await fetch('/api/ocr', {
+                            method: 'POST',
+                            body: formData
+                        });
+                        
+                        const data = await response.json();
+                        if (data.success) {
+                            addMessageToUI('ai', '✅ 识别成功：' + JSON.stringify(data.data));
+                        } else {
+                            addMessageToUI('ai', '❌ 识别失败：' + (data.message || '未知错误'));
+                        }
+                    } catch (error) {
+                        console.error('OCR识别失败:', error);
+                        addMessageToUI('ai', '❌ 识别失败，请重试。');
+                    }
+                }
+            };
+            input.click();
+        }
+    </script>
+</body>
+</html>
